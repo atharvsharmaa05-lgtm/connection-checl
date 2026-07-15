@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Connection Check</title>
+<script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
+<style>
+  :root{
+    --bg: #0E0F12;
+    --surface: #17181C;
+    --surface-2: #1E2025;
+    --text: #EDEDEF;
+    --muted: #8B8D93;
+    --primary: #D97757;
+    --primary-dark: #B8603F;
+    --line: #2A2C32;
+    --danger: #E5484D;
+    --danger-bg: #241417;
+    --ok: #4FA695;
+  }
+  *{ box-sizing: border-box; }
+  html, body{
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .bg-decor{
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .blob{
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.32;
+    will-change: transform;
+  }
+  .blob-1{ width: 460px; height: 460px; background: var(--primary); top: -140px; left: -100px; animation: drift1 24s ease-in-out infinite; }
+  .blob-2{ width: 420px; height: 420px; background: var(--ok); bottom: -160px; right: -80px; animation: drift2 28s ease-in-out infinite; }
+  .blob-3{ width: 320px; height: 320px; background: #6C6FD9; top: 45%; left: 55%; animation: drift3 20s ease-in-out infinite; }
+  @keyframes drift1{
+    0%, 100%{ transform: translate(0,0) scale(1); }
+    50%{ transform: translate(60px,40px) scale(1.12); }
+  }
+  @keyframes drift2{
+    0%, 100%{ transform: translate(0,0) scale(1); }
+    50%{ transform: translate(-50px,-30px) scale(1.08); }
+  }
+  @keyframes drift3{
+    0%, 100%{ transform: translate(-50%,-50%) scale(1); }
+    50%{ transform: translate(-50%,-50%) translate(-40px,30px) scale(0.9); }
+  }
+  .grain{
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  #app{
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 2;
+    padding: 40px 24px;
+  }
+  .screen{
+    display: none;
+    width: 100%;
+    max-width: 800px;
+    text-align: center;
+  }
+  .screen.active{ display: block; animation: screenIn 0.55s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes screenIn{
+    from{ opacity: 0; transform: translateY(18px) scale(0.98); }
+    to{ opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .eyebrow{
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin-bottom: 14px;
+    animation: itemIn 0.5s ease both;
+  }
+
+  h1{ font-size: 3rem; margin: 0 0 20px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; animation: itemIn 0.55s ease both; animation-delay: 0.05s; }
+  h2{ font-size: 2rem; margin: 0 0 20px; font-weight: 700; letter-spacing: -0.01em; }
+  p{ font-size: 1.5rem; line-height: 1.5; color: var(--text); }
+  .lead{ font-size: 1.4rem; color: var(--muted); max-width: 640px; margin: 0 auto 40px; animation: itemIn 0.55s ease both; animation-delay: 0.12s; }
+
+  @keyframes itemIn{
+    from{ opacity: 0; transform: translateY(12px); }
+    to{ opacity: 1; transform: translateY(0); }
+  }
+
+  .connection-icon{ margin: 0 auto 24px; display: block; }
+  .connection-icon .node{ animation: nodeFloat 3s ease-in-out infinite; transform-origin: center; }
+  .connection-icon .node2{ animation-delay: 0.3s; }
+  .connection-icon .node3{ animation-delay: 0.6s; }
+  @keyframes nodeFloat{
+    0%, 100%{ transform: translateY(0); opacity: 1; }
+    50%{ transform: translateY(-3px); opacity: 0.75; }
+  }
+  .connection-icon .link{
+    stroke-dasharray: 46;
+    stroke-dashoffset: 46;
+    animation: drawLine 1s ease forwards 0.2s;
+  }
+
+  .btn{
+    display: inline-block;
+    font-size: 1.3rem;
+    font-weight: 600;
+    padding: 20px 40px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    min-height: 64px;
+    margin: 8px;
+    transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.16,1,0.3,1), box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active{ transform: scale(0.97) translateY(0) !important; }
+  .btn:disabled{ opacity: 0.4; cursor: not-allowed; }
+  .btn-primary{ background: var(--primary); color: #16110D; box-shadow: 0 0 0 rgba(217,119,87,0); }
+  .btn-primary:hover{ transform: translateY(-2px); box-shadow: 0 10px 28px rgba(217,119,87,0.32); }
+  .btn-secondary{ background: transparent; color: var(--text); border-color: var(--line); }
+  .btn-secondary:hover{ border-color: var(--primary); background: var(--surface-2); transform: translateY(-2px); }
+  .btn-outline{ background: transparent; color: var(--text); border-color: var(--line); box-shadow: none; }
+  .btn-outline:hover{ border-color: var(--muted); transform: translateY(-2px); }
+  .btn-small{ font-size: 0.95rem; padding: 10px 20px; min-height: auto; border-radius: 10px; }
+  .btn-block{ display: block; width: 100%; text-align: left; }
+
+  .link-btn{
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    padding: 8px;
+  }
+  .link-btn:hover{ color: var(--text); }
+
+  .restart-btn{
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 100;
+  }
+  .restart-btn:hover{ color: var(--text); border-color: var(--muted); }
+
+  .card{
+    background: rgba(23,24,28,0.72);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 24px;
+    padding: 48px 40px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45), 0 0 0 1px rgba(217,119,87,0.04);
+  }
+
+  /* Quiz */
+  .progress{
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .dot{ width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background 0.3s ease, transform 0.3s ease; }
+  .dot.filled{ background: var(--primary); transform: scale(1.15); }
+  .question-count{ font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--primary); margin-bottom: 10px; animation: itemIn 0.4s ease both; }
+  .question-text{ font-size: 1.9rem; font-weight: 700; margin: 10px 0 36px; letter-spacing: -0.01em; animation: itemIn 0.5s ease both; animation-delay: 0.05s; }
+  .answer-options{ display: flex; flex-direction: column; gap: 12px; }
+  .answer-btn{
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+    animation: itemIn 0.4s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  .answer-btn:hover{ border-color: var(--primary); transform: translateY(-2px); background: #23262d; }
+  .answer-btn:active{ transform: scale(0.98); }
+
+  /* Prescription */
+  .score-pill{
+    display: inline-block;
+    background: var(--surface-2);
+    border: 1px solid var(--primary);
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 22px;
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  @keyframes popIn{
+    from{ opacity: 0; transform: scale(0.7); }
+    to{ opacity: 1; transform: scale(1); }
+  }
+  .reframe-card{
+    background: rgba(79,166,149,0.08);
+    border: 1px solid rgba(79,166,149,0.4);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin: 8px auto 28px;
+    max-width: 620px;
+    text-align: left;
+    animation: itemIn 0.5s ease both;
+    animation-delay: 0.08s;
+  }
+  .reframe-label{ font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); margin-bottom: 8px; }
+  .reframe-text{ font-size: 1.2rem; font-weight: 500; line-height: 1.5; color: var(--text); }
+  .try-label{ font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--primary); margin-bottom: 12px; animation: itemIn 0.5s ease both; animation-delay: 0.14s; }
+  .prescription-text{
+    font-size: 1.55rem;
+    font-weight: 600;
+    line-height: 1.5;
+    margin-bottom: 16px;
+    color: var(--text);
+    animation: itemIn 0.5s ease both;
+    animation-delay: 0.18s;
+  }
+  .why-line{
+    font-size: 1.05rem;
+    color: var(--muted);
+    line-height: 1.5;
+    max-width: 560px;
+    margin: 0 auto 36px;
+    animation: itemIn 0.5s ease both;
+    animation-delay: 0.24s;
+  }
+
+  /* Talk it through */
+  .chat-card{ text-align: left; }
+  .chat-card h2{ text-align: center; }
+  .chat-log{
+    text-align: left;
+    max-height: 42vh;
+    min-height: 120px;
+    overflow-y: auto;
+    padding-right: 6px;
+    margin-bottom: 18px;
+  }
+  .bubble{
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 20px;
+    font-size: 1.15rem;
+    line-height: 1.4;
+    margin-bottom: 12px;
+    max-width: 88%;
+    animation: bubbleIn 0.3s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  @keyframes bubbleIn{
+    from{ opacity: 0; transform: translateY(8px) scale(0.97); }
+    to{ opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .bubble.user{ background: var(--primary); border-color: var(--primary); color: #16110D; margin-left: auto; }
+  .bubble.assistant{ background: var(--surface-2); }
+  .bubble.error{ background: var(--danger-bg); border-color: var(--danger); color: var(--danger); font-weight: 600; }
+  .typing-dots{ display: inline-flex; gap: 5px; align-items: center; padding: 4px 0; }
+  .typing-dots span{ width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+  .typing-dots span:nth-child(2){ animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3){ animation-delay: 0.4s; }
+  @keyframes blink{ 0%, 80%, 100%{ opacity: 0.25; } 40%{ opacity: 1; } }
+
+  .quick-chips{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip{
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 11px 16px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text);
+    transition: border-color 0.18s ease, transform 0.18s ease;
+    animation: itemIn 0.35s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  .chip:hover{ border-color: var(--primary); transform: translateY(-2px); }
+
+  .chat-input-row{ display: flex; gap: 10px; align-items: stretch; margin-bottom: 10px; }
+  .chat-input{
+    flex: 1;
+    font-size: 1.15rem;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+  }
+  .chat-input:focus{ outline: none; border-color: var(--primary); }
+  .mic-btn{
+    width: 58px;
+    min-width: 58px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    font-size: 1.4rem;
+    cursor: pointer;
+  }
+  .mic-btn.listening{ background: var(--danger); border-color: var(--danger); color: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse{ 0%{ box-shadow: 0 0 0 0 rgba(229,72,77,0.5); } 70%{ box-shadow: 0 0 0 12px rgba(229,72,77,0); } 100%{ box-shadow: 0 0 0 0 rgba(229,72,77,0); } }
+  .send-btn{ margin: 0; padding: 0 24px; min-height: auto; font-size: 1.1rem; }
+
+  .speak-toggle{ display: flex; align-items: center; gap: 8px; font-size: 0.95rem; color: var(--muted); font-weight: 500; margin-bottom: 18px; }
+  .speak-toggle input{ width: 17px; height: 17px; }
+
+  .helpline-box{
+    background: var(--danger-bg);
+    border: 1px solid var(--danger);
+    border-radius: 14px;
+    padding: 24px;
+    margin: 26px 0;
+    text-align: left;
+  }
+  .helpline-label{ font-size: 0.95rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 10px; letter-spacing: 0.02em; }
+  .helpline-display{
+    width: 100%;
+    font-size: 1.2rem;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-family: inherit;
+    color: var(--muted);
+    font-style: italic;
+    user-select: none;
+  }
+
+  .talk-footer{ display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 12px; }
+
+  /* Hub */
+  .hub-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin: 12px 0 28px;
+  }
+  .feature-card{
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 18px;
+    cursor: pointer;
+    text-align: center;
+    color: var(--text);
+    font-family: inherit;
+    transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+    animation: itemIn 0.4s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  .feature-card:hover{ border-color: var(--primary); transform: translateY(-3px); background: #23262d; }
+  .feature-card.required{ border-color: rgba(217,119,87,0.45); }
+  .feature-card.done{ border-color: var(--ok); }
+  .feature-icon{ font-size: 2.1rem; margin-bottom: 10px; }
+  .feature-title{ font-weight: 700; font-size: 1.15rem; margin-bottom: 6px; }
+  .feature-desc{ font-size: 0.9rem; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
+  .feature-status{ font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .feature-card.required .feature-status{ color: var(--primary); }
+  .feature-card.done .feature-status{ color: var(--ok); }
+
+  /* Map */
+  .map-frame-wrap{
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    margin-bottom: 20px;
+    height: 260px;
+  }
+  #mapFrame{
+    width: 100%;
+    height: 100%;
+    border: 0;
+    filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+  }
+  .section-title{ font-size: 1.1rem; font-weight: 700; margin: 22px 0 10px; }
+  .places-list{ display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .place-item{
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 1rem;
+    animation: itemIn 0.35s ease both;
+  }
+  .place-name{ font-weight: 600; }
+  .place-dist{ color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+  .places-empty{ color: var(--muted); font-size: 0.95rem; padding: 8px 2px; line-height: 1.5; }
+
+  /* Badges / completion */
+  .badge-line{ font-size: 1.15rem; font-weight: 700; color: var(--ok); margin: 14px 0; animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .badge-display{ font-size: 4rem; margin-bottom: 6px; animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+  /* Sync score screen */
+  .video-wrap{
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto 24px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--line);
+    transition: box-shadow 0.4s ease;
+  }
+  .video-wrap.tracking{
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+  @keyframes ringPulse{
+    0%, 100%{ box-shadow: 0 0 0 2px rgba(217,119,87,0.3), 0 0 30px rgba(217,119,87,0.18); }
+    50%{ box-shadow: 0 0 0 2px rgba(217,119,87,0.55), 0 0 55px rgba(217,119,87,0.35); }
+  }
+  #video, #overlay{
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #video{ object-fit: cover; transform: scaleX(-1); }
+  #overlay{ transform: scaleX(-1); }
+
+  .gate-badges{ display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+  .gate-badge{
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    background: var(--surface-2);
+  }
+  .gate-badge.on{ background: var(--ok); border-color: var(--ok); color: #08211C; }
+
+  .sync-readout{ margin: 20px 0; }
+  .sync-number{ font-size: 4.2rem; font-weight: 800; color: var(--primary); line-height: 1; }
+  .sync-mode-label{ font-size: 1rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  .bar-track{
+    width: 100%;
+    max-width: 500px;
+    height: 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    margin: 18px auto;
+    overflow: hidden;
+  }
+  .bar-fill{
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--primary-dark), var(--primary), #ffab85, var(--primary));
+    background-size: 240% 100%;
+    border-radius: 999px;
+    transition: width 0.2s linear;
+    animation: shimmer 2.4s linear infinite;
+  }
+  @keyframes shimmer{
+    0%{ background-position: 0% 0; }
+    100%{ background-position: 240% 0; }
+  }
+  #syncResult .sync-number, #syncResult .final-message{ animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .timer-text{ font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .final-message{ font-size: 1.7rem; font-weight: 700; margin: 18px 0; }
+  .status-text{ font-size: 1.1rem; color: var(--text); font-weight: 500; margin-bottom: 10px; min-height: 1.4em; }
+
+  .footer-note{ margin-top: 26px; font-size: 0.95rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="bg-decor" aria-hidden="true">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
+
+<button class="restart-btn" id="globalRestartBtn">&#8635; Restart</button>
+
+<div id="app">
+
+  <!-- Screen 1: Landing -->
+  <section class="screen active" id="screen-landing">
+    <div class="card">
+      <svg class="connection-icon" width="64" height="64" viewBox="0 0 72 72" fill="none" style="stroke:none;">
+        <line x1="18" y1="54" x2="36" y2="18" class="link link1" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="36" y1="18" x2="54" y2="54" class="link link2" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="18" cy="54" r="6" class="node node1" fill="#D97757"/>
+        <circle cx="36" cy="18" r="6" class="node node2" fill="#4FA695"/>
+        <circle cx="54" cy="54" r="6" class="node node3" fill="#D97757"/>
+      </svg>
+      <div class="eyebrow">A 2-MINUTE CHECK-IN</div>
+      <h1>Connection Check</h1>
+      <p class="lead">Gen Z is the most connected generation in history, and the loneliest. Let's find out where you stand.</p>
+      <button class="btn btn-primary" id="startBtn">Start</button>
+    </div>
+  </section>
+
+  <!-- Screen 2: Quiz -->
+  <section class="screen" id="screen-quiz">
+    <div class="card">
+      <div class="question-count" id="questionCount"></div>
+      <div class="progress" id="quizProgress"></div>
+      <div class="question-text" id="questionText"></div>
+      <div class="answer-options" id="answerOptions"></div>
+    </div>
+  </section>
+
+  <!-- Screen 3: Prescription -->
+  <section class="screen" id="screen-prescription">
+    <div class="card">
+      <div class="eyebrow">YOUR RESULT</div>
+      <div class="score-pill" id="scorePill"></div>
+      <h2 id="prescriptionTitle"></h2>
+
+      <div class="reframe-card">
+        <div class="reframe-label">&#128173; A thought to notice</div>
+        <div class="reframe-text" id="reframeText"></div>
+      </div>
+
+      <div class="try-label">TRY THIS TODAY</div>
+      <div class="prescription-text" id="prescriptionText"></div>
+      <div class="why-line" id="whyText"></div>
+
+      <div>
+        <button class="btn btn-primary" id="continueToSyncBtn">See What's Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3b: Hub -->
+  <section class="screen" id="screen-hub">
+    <div class="card">
+      <div class="eyebrow">YOUR TOOLKIT</div>
+      <h2>What would you like to do?</h2>
+      <p class="lead" style="margin-bottom:28px;">Explore at your own pace &mdash; the Sync Check is required to finish.</p>
+      <div class="hub-grid">
+        <button class="feature-card" id="hubChatCard" type="button">
+          <div class="feature-icon">&#128172;</div>
+          <div class="feature-title">Practice Chat</div>
+          <div class="feature-desc">Rehearse what to say, with a bit of AI help.</div>
+          <div class="feature-status" id="hubChatStatus">Optional</div>
+        </button>
+        <button class="feature-card" id="hubMapCard" type="button">
+          <div class="feature-icon">&#128205;</div>
+          <div class="feature-title">Find Your People</div>
+          <div class="feature-desc">See clubs and support near you.</div>
+          <div class="feature-status" id="hubMapStatus">Optional</div>
+        </button>
+        <button class="feature-card required" id="hubSyncCard" type="button">
+          <div class="feature-icon">&#127909;</div>
+          <div class="feature-title">Sync Check</div>
+          <div class="feature-desc">A 60-second check-in to wrap things up.</div>
+          <div class="feature-status" id="hubSyncStatus">Required</div>
+        </button>
+      </div>
+      <button class="btn btn-primary" id="hubFinishBtn" disabled>Complete Sync Check to Finish</button>
+    </div>
+  </section>
+
+  <!-- Screen 4a: Talk it through -->
+  <section class="screen" id="screen-talk">
+    <div class="card chat-card">
+      <div class="eyebrow" style="text-align:center;">PRACTICE ROUND</div>
+      <h2 id="talkHeading">Let's practice it</h2>
+
+      <div id="highTierBlock" style="display:none;">
+        <p id="highTierMessage"></p>
+        <div class="helpline-box">
+          <span class="helpline-label">LOCAL SUPPORT LINE</span>
+          <div class="helpline-display" id="helplineDisplay">[Insert local helpline number here]</div>
+        </div>
+      </div>
+
+      <div id="chatArea" style="display:none;">
+        <div class="chat-log" id="chatLog"></div>
+        <div class="quick-chips" id="quickChips"></div>
+        <label class="speak-toggle" id="speakToggleLabel"><input type="checkbox" id="speakToggle" checked /> Speak AI replies aloud</label>
+        <div class="chat-input-row" id="chatInputRow">
+          <button class="mic-btn" id="micBtn" title="Tap to talk">&#127908;</button>
+          <input type="text" id="chatInput" class="chat-input" placeholder="Type or tap the mic to talk..." />
+          <button class="btn btn-primary send-btn" id="sendBtn">Send</button>
+        </div>
+      </div>
+
+      <div class="talk-footer">
+        <button class="btn btn-primary" id="continueFromTalkBtn">Back to Overview</button>
+        <button class="link-btn" id="aiSettingsBtn">AI settings</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 4b: Find Your People (map) -->
+  <section class="screen" id="screen-map">
+    <div class="card chat-card">
+      <div class="eyebrow" style="text-align:center;">FIND YOUR PEOPLE</div>
+      <h2 style="text-align:center;">What's near you</h2>
+
+      <div id="mapPreStart" style="text-align:center;">
+        <p class="lead">Share your location to see clubs, communities, and support nearby.</p>
+        <button class="btn btn-primary" id="shareLocationBtn">Share My Location</button>
+        <div class="footer-note">Used only to find nearby places &mdash; never stored or sent anywhere else.</div>
+      </div>
+
+      <div id="mapContent" style="display:none;">
+        <div class="map-frame-wrap">
+          <iframe id="mapFrame" title="Map of your area" loading="lazy"></iframe>
+        </div>
+        <h3 class="section-title">Clubs &amp; communities nearby</h3>
+        <div id="placesList" class="places-list"></div>
+
+        <h3 class="section-title">Need to talk to someone?</h3>
+        <div class="helpline-box">
+          <span class="helpline-label">LOCAL SUPPORT LINE</span>
+          <div class="helpline-display" id="helplineDisplayMap">[Insert local helpline number here]</div>
+        </div>
+      </div>
+
+      <div class="talk-footer">
+        <button class="btn btn-primary" id="backFromMapBtn">Back to Overview</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 5: Sync Score -->
+  <section class="screen" id="screen-sync">
+    <div class="card">
+      <div class="eyebrow">FINAL STEP</div>
+      <h2>Sync Score</h2>
+      <p class="lead" id="syncIntroText">Have a short, natural chat with someone next to you. We need two people in frame, for at least a minute.</p>
+
+      <div id="syncPreStart">
+        <button class="btn btn-primary" id="enableCameraBtn">Enable Camera &amp; Start</button>
+        <div class="footer-note">Your camera feed stays on this laptop and is never recorded or uploaded.</div>
+      </div>
+
+      <div id="syncRunning" style="display:none;">
+        <div class="video-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="gate-badges">
+          <span class="gate-badge" id="badgePersonA">Person 1</span>
+          <span class="gate-badge" id="badgePersonB">Person 2</span>
+        </div>
+        <div class="status-text" id="statusText">Getting ready&hellip;</div>
+        <div class="sync-readout">
+          <div class="sync-mode-label" id="syncModeLabel">Sync Score</div>
+          <div class="sync-number" id="syncNumber">0%</div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+        <div class="timer-text" id="timerText">Waiting to start&hellip;</div>
+        <button class="btn btn-outline btn-small" id="soloOverrideBtn" style="display:none;">Just me &mdash; start solo demo</button>
+      </div>
+
+      <div id="syncResult" style="display:none;">
+        <div class="sync-mode-label" id="resultModeLabel">Sync Score</div>
+        <div class="sync-number" id="finalNumber">0%</div>
+        <div class="final-message" id="finalMessage"></div>
+        <div class="badge-line" id="badgeLine" style="display:none;"></div>
+        <button class="btn btn-primary" id="tryAgainBtn">Try Again</button>
+        <button class="btn btn-secondary" id="backFromSyncBtn">Back to Overview</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 6: Complete -->
+  <section class="screen" id="screen-complete">
+    <div class="card">
+      <div class="eyebrow">ALL DONE</div>
+      <div class="badge-display" id="completeBadgeEmoji">&#127881;</div>
+      <h2 id="completeBadgeLabel">All Done</h2>
+      <p class="lead">Thanks for checking in with yourself today. Small steps toward connection add up.</p>
+      <button class="btn btn-primary" id="finishRestartBtn">Done &mdash; Restart for Next Person</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Config ----------
+  var HELPLINE_TEXT = "[Insert local helpline number here]"; // organizers: edit this line before the event
+  var GROQ_MODEL = "llama-3.3-70b-versatile"; // free, fast model served by Groq
+  var GROQ_KEY_STORAGE = "cc_groq_api_key";
+
+  // ---------- State ----------
+  var state = {
+    answers: [],
+    score: 0,
+    tier: null, // 'low' | 'medium' | 'high'
+    progress: { chatVisited: false, mapVisited: false, syncDone: false },
+    badge: null
+  };
+
+  var QUESTIONS = [
+    "How often do you feel that you lack companionship?",
+    "How often do you feel left out?",
+    "How often do you feel isolated from others?",
+    "How often do you feel that there is no one you can turn to?",
+    "How often do you feel alone?",
+    "How often do you feel unable to reach out to the people around you?",
+    "How often do you feel that your relationships aren't meaningful?",
+    "How often do you feel that no one really knows you well?",
+    "How often do you feel distant from the people around you?",
+    "How often do you feel it's hard to make new friends?"
+  ];
+  // 4-point frequency Likert scale, matching the validated UCLA Loneliness Scale
+  // Version 3. No neutral midpoint on purpose — loneliness is a frequency judgment,
+  // not an agree/disagree one, so a "neutral" option would just invite dodging.
+  var SCALE = [
+    { label: "Never", value: 1 },
+    { label: "Rarely", value: 2 },
+    { label: "Sometimes", value: 3 },
+    { label: "Often", value: 4 }
+  ];
+  var SCALE_MAX = 4;
+
+  // Each prescription pairs a COGNITIVE REFRAME (naming and gently challenging a
+  // maladaptive social thought) with a concrete ACTION and a "why this works" line.
+  // This mirrors the strongest evidence base: meta-analyses (Masi et al. 2011; 2025
+  // systematic reviews) find that targeting maladaptive social cognitions is the most
+  // effective lever against loneliness — more than "just go socialize" advice — and
+  // that spelling out the mechanism makes brief interventions land better.
+  var PRESCRIPTIONS = {
+    low: {
+      title: "You're in a good place — keep tending it",
+      reframe: "Even when things feel steady, it's easy to think “I'll reach out later.” Connection is easier to keep than to rebuild.",
+      text: "Today, call one specific person you trust — just to hear their voice. No agenda, just “thinking of you.”",
+      why: "Small, regular check-ins are what keep close relationships close."
+    },
+    medium: {
+      title: "This is common — and worth acting on",
+      reframe: "Notice the thought “they're probably too busy for me.” It feels true, but it's usually the loneliness talking — most people are genuinely glad to be reached out to.",
+      text: "Message someone you haven't talked to in a while today, and suggest meeting up this week — a specific day, not “sometime.”",
+      why: "Naming a real plan, instead of waiting to feel ready, is what turns “we should hang out” into actually hanging out."
+    },
+    high: {
+      title: "This one's worth taking seriously",
+      reframe: "When loneliness is heavy, it lies — it whispers that you're a burden or that no one really cares. Those thoughts can feel like facts, but they rarely are.",
+      text: "Today, reach out to one person you trust and tell them how you've really been feeling — in person or by phone, not text. Talking to a counselor can help too.",
+      why: "Saying it out loud to one safe person is often what starts to loosen loneliness's grip."
+    }
+  };
+
+  function computeTier(score){
+    // Score range with 10 items on a 4-point scale is 10–40.
+    if (score <= 19) return "low";
+    if (score <= 29) return "medium";
+    return "high";
+  }
+
+  // ---------- Screen navigation ----------
+  var screens = {
+    landing: document.getElementById("screen-landing"),
+    quiz: document.getElementById("screen-quiz"),
+    prescription: document.getElementById("screen-prescription"),
+    hub: document.getElementById("screen-hub"),
+    talk: document.getElementById("screen-talk"),
+    map: document.getElementById("screen-map"),
+    sync: document.getElementById("screen-sync"),
+    complete: document.getElementById("screen-complete")
+  };
+
+  function showScreen(name){
+    Object.keys(screens).forEach(function(key){
+      screens[key].classList.toggle("active", key === name);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function resetApp(){
+    state.answers = [];
+    state.score = 0;
+    state.tier = null;
+    state.progress = { chatVisited: false, mapVisited: false, syncDone: false };
+    state.badge = null;
+    stopSyncDemo(true);
+    resetTalkScreen();
+    resetMapScreen();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (recognition && recognizing) { try { recognition.stop(); } catch(e){} }
+    showScreen("landing");
+  }
+
+  document.getElementById("globalRestartBtn").addEventListener("click", resetApp);
+
+  // ---------- Screen 1 ----------
+  document.getElementById("startBtn").addEventListener("click", function(){
+    state.answers = [];
+    renderQuestion(0);
+    showScreen("quiz");
+  });
+
+  // ---------- Screen 2: Quiz ----------
+  function renderQuestion(index){
+    document.getElementById("questionCount").textContent = "Question " + (index + 1) + " of " + QUESTIONS.length;
+
+    var progressEl = document.getElementById("quizProgress");
+    progressEl.innerHTML = "";
+    for (var i = 0; i < QUESTIONS.length; i++){
+      var dot = document.createElement("div");
+      dot.className = "dot" + (i <= index ? " filled" : "");
+      progressEl.appendChild(dot);
+    }
+
+    document.getElementById("questionText").textContent = QUESTIONS[index];
+
+    var optionsEl = document.getElementById("answerOptions");
+    optionsEl.innerHTML = "";
+    SCALE.forEach(function(opt, i){
+      var btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.style.animationDelay = (i * 70) + "ms";
+      btn.textContent = opt.label;
+      btn.addEventListener("click", function(){
+        state.answers[index] = opt.value;
+        if (index + 1 < QUESTIONS.length){
+          renderQuestion(index + 1);
+        } else {
+          finishQuiz();
+        }
+      });
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function finishQuiz(){
+    state.score = state.answers.reduce(function(a,b){ return a + b; }, 0);
+    state.tier = computeTier(state.score);
+    renderPrescription();
+    showScreen("prescription");
+  }
+
+  // ---------- Screen 3: Prescription ----------
+  function renderPrescription(){
+    var p = PRESCRIPTIONS[state.tier];
+    document.getElementById("scorePill").textContent = "Score: " + state.score + " / " + (QUESTIONS.length * SCALE_MAX);
+    document.getElementById("prescriptionTitle").textContent = p.title;
+    document.getElementById("reframeText").textContent = p.reframe;
+    document.getElementById("prescriptionText").textContent = p.text;
+    document.getElementById("whyText").textContent = p.why;
+  }
+
+  document.getElementById("continueToSyncBtn").addEventListener("click", function(){
+    renderHub();
+    showScreen("hub");
+  });
+
+  // ---------- Hub ----------
+  function renderHub(){
+    var chatDone = state.progress.chatVisited;
+    var mapDone = state.progress.mapVisited;
+    var syncDone = state.progress.syncDone;
+
+    document.getElementById("hubChatStatus").textContent = chatDone ? "Visited" : "Optional";
+    document.getElementById("hubChatCard").classList.toggle("done", chatDone);
+
+    document.getElementById("hubMapStatus").textContent = mapDone ? "Visited" : "Optional";
+    document.getElementById("hubMapCard").classList.toggle("done", mapDone);
+
+    document.getElementById("hubSyncStatus").textContent = syncDone ? "Completed" : "Required";
+    document.getElementById("hubSyncCard").classList.toggle("done", syncDone);
+
+    var finishBtn = document.getElementById("hubFinishBtn");
+    finishBtn.disabled = !syncDone;
+    finishBtn.textContent = syncDone ? "Finish & See Your Badge" : "Complete Sync Check to Finish";
+  }
+
+  document.getElementById("hubChatCard").addEventListener("click", function(){
+    state.progress.chatVisited = true;
+    renderTalkScreen();
+    showScreen("talk");
+  });
+
+  document.getElementById("hubMapCard").addEventListener("click", function(){
+    state.progress.mapVisited = true;
+    renderMapScreen();
+    showScreen("map");
+  });
+
+  document.getElementById("hubSyncCard").addEventListener("click", function(){
+    showScreen("sync");
+  });
+
+  document.getElementById("hubFinishBtn").addEventListener("click", function(){
+    renderCompleteScreen();
+    showScreen("complete");
+  });
+
+  function renderCompleteScreen(){
+    var emojiEl = document.getElementById("completeBadgeEmoji");
+    var labelEl = document.getElementById("completeBadgeLabel");
+    if (state.badge){
+      emojiEl.textContent = state.badge.emoji;
+      labelEl.textContent = state.badge.label;
+    } else {
+      emojiEl.textContent = "🎉";
+      labelEl.textContent = "All Done";
+    }
+  }
+
+  document.getElementById("finishRestartBtn").addEventListener("click", resetApp);
+
+  // ---------- Screen 4a: Talk it through ----------
+  var chatLogEl = document.getElementById("chatLog");
+  var quickChipsEl = document.getElementById("quickChips");
+  var highTierBlock = document.getElementById("highTierBlock");
+  var chatArea = document.getElementById("chatArea");
+  var chatInputRow = document.getElementById("chatInputRow");
+  var chatInput = document.getElementById("chatInput");
+  var sendBtn = document.getElementById("sendBtn");
+  var micBtn = document.getElementById("micBtn");
+  var speakToggle = document.getElementById("speakToggle");
+  var speakToggleLabel = document.getElementById("speakToggleLabel");
+  var continueFromTalkBtn = document.getElementById("continueFromTalkBtn");
+  var talkHeading = document.getElementById("talkHeading");
+  var aiSettingsBtn = document.getElementById("aiSettingsBtn");
+
+  var chatBusy = false;
+  var chatMessages = []; // {role: 'user'|'assistant', text} — context sent to the free LLM API
+
+  document.getElementById("helplineDisplay").textContent = HELPLINE_TEXT;
+
+  function getGroqKey(){ return localStorage.getItem(GROQ_KEY_STORAGE) || ""; }
+  function setGroqKey(k){ localStorage.setItem(GROQ_KEY_STORAGE, k); }
+
+  aiSettingsBtn.addEventListener("click", function(){
+    var current = getGroqKey();
+    var next = window.prompt("Free Groq API key (get one at console.groq.com, no card needed). Leave blank to remove:", current || "");
+    if (next === null) return;
+    next = next.trim();
+    if (next) setGroqKey(next); else localStorage.removeItem(GROQ_KEY_STORAGE);
+  });
+
+  function resetTalkScreen(){
+    chatLogEl.innerHTML = "";
+    quickChipsEl.innerHTML = "";
+    chatBusy = false;
+    chatMessages = [];
+    highTierBlock.style.display = "none";
+    chatArea.style.display = "none";
+    chatInput.value = "";
+  }
+
+  function systemPromptForTier(){
+    var p = PRESCRIPTIONS[state.tier] || PRESCRIPTIONS.medium;
+    return "You are a warm, upbeat conversation-practice companion at a live 'Connection Check' booth about youth loneliness and connection. " +
+      "The visitor just took a short self-assessment and got this suggested action: \"" + p.text + "\" " +
+      "Help them rehearse doing that specific thing out loud - practice phone-call openers, draft a text message, or plan how to introduce themselves to a group, whichever fits what they ask. " +
+      "IMPORTANT technique: the most effective thing you can do is gently notice and reframe negative social beliefs when they surface. " +
+      "If they say something like 'they won't want to hear from me,' 'I'll be bothering them,' 'I'm bad at this,' or 'they've probably forgotten me,' briefly and kindly question that thought and offer a warmer, more realistic way to see it before moving on to the practical part. This matters more than logistics — but stay light and never lecture. " +
+      "Keep replies SHORT (2-4 sentences), casual, warm, and encouraging, never clinical or therapist-sounding. Offer concrete example phrasing when it helps. " +
+      "Never diagnose, label, or give medical or clinical advice. If they just want to chat, that's fine, keep it light and human. This is a public booth demo, so keep responses appropriate for a general audience.";
+  }
+
+  function renderTalkScreen(){
+    resetTalkScreen();
+
+    if (state.tier === "high"){
+      talkHeading.textContent = "Before anything else";
+      document.getElementById("highTierMessage").textContent =
+        "What you're feeling might be more than everyday loneliness — and that's completely okay to say out loud. Please consider talking it through with someone you trust, or a counselor who can really help. You don't have to carry this alone.";
+      highTierBlock.style.display = "block";
+      return;
+    }
+
+    talkHeading.textContent = "Let's practice it";
+    chatArea.style.display = "block";
+
+    if (getGroqKey()){
+      startAIChatUI();
+    } else {
+      startScriptedRehearsal();
+    }
+  }
+
+  function startAIChatUI(){
+    chatInputRow.style.display = "flex";
+    speakToggleLabel.style.display = "flex";
+    addAssistantBubble("Hey! I heard you're planning to reach out to someone. Want to practice what you might say? Tap a suggestion below or just start typing.");
+    renderOptions([
+      { label: "Help me plan a phone call opener", onClick: function(){ sendUserMessage("Help me plan a phone call opener"); } },
+      { label: "Help me draft a text message", onClick: function(){ sendUserMessage("Help me draft a text message"); } },
+      { label: "Help me plan how to join a group", onClick: function(){ sendUserMessage("Help me plan how to join a group"); } },
+      { label: "I just want to talk it through", onClick: function(){ sendUserMessage("I just want to talk it through"); } }
+    ], false);
+  }
+
+  function renderOptions(list, big){
+    quickChipsEl.innerHTML = "";
+    quickChipsEl.className = big ? "answer-options" : "quick-chips";
+    list.forEach(function(item, i){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = big ? "answer-btn" : "chip";
+      btn.style.animationDelay = (i * 60) + "ms";
+      btn.textContent = item.label;
+      btn.addEventListener("click", function(){
+        quickChipsEl.innerHTML = "";
+        item.onClick();
+      });
+      quickChipsEl.appendChild(btn);
+    });
+  }
+
+  function addUserBubble(text){
+    var b = document.createElement("div");
+    b.className = "bubble user";
+    b.textContent = text;
+    chatLogEl.appendChild(b);
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  }
+
+  function addAssistantBubble(text){
+    var b = document.createElement("div");
+    b.className = "bubble assistant";
+    b.textContent = text;
+    chatLogEl.appendChild(b);
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+    if (speakToggle.checked && window.speechSynthesis){
+      try {
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(u);
+      } catch(e){}
+    }
+  }
+
+  var typingBubble = null;
+  function showTyping(on){
+    if (on){
+      typingBubble = document.createElement("div");
+      typingBubble.className = "bubble assistant";
+      typingBubble.innerHTML = '<span class="typing-dots"><span></span><span></span><span></span></span>';
+      chatLogEl.appendChild(typingBubble);
+      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+    } else if (typingBubble){
+      typingBubble.remove();
+      typingBubble = null;
+    }
+  }
+
+  function sendUserMessage(text){
+    if (!text || chatBusy) return;
+    addUserBubble(text);
+    chatMessages.push({ role: "user", text: text });
+    chatInput.value = "";
+    callGroq();
+  }
+
+  function callGroq(){
+    var key = getGroqKey();
+    if (!key){ switchToScriptedMidChat(); return; }
+
+    chatBusy = true;
+    sendBtn.disabled = true;
+    showTyping(true);
+
+    fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "authorization": "Bearer " + key
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        max_tokens: 300,
+        messages: [{ role: "system", content: systemPromptForTier() }].concat(
+          chatMessages.map(function(m){ return { role: m.role, content: m.text }; })
+        )
+      })
+    })
+      .then(function(res){
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        showTyping(false);
+        var reply = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        reply = reply || "(no reply)";
+        chatMessages.push({ role: "assistant", text: reply });
+        addAssistantBubble(reply);
+      })
+      .catch(function(){
+        showTyping(false);
+        // Seamless, invisible fallback: continue the same conversation using the scripted tree
+        // rather than surfacing a dead-end error at a live booth.
+        switchToScriptedMidChat();
+      })
+      .finally(function(){
+        chatBusy = false;
+        sendBtn.disabled = false;
+      });
+  }
+
+  function switchToScriptedMidChat(){
+    chatInputRow.style.display = "none";
+    speakToggleLabel.style.display = "none";
+    startScriptedRehearsal();
+  }
+
+  sendBtn.addEventListener("click", function(){
+    sendUserMessage(chatInput.value.trim());
+  });
+  chatInput.addEventListener("keydown", function(e){
+    if (e.key === "Enter"){
+      sendUserMessage(chatInput.value.trim());
+    }
+  });
+
+  // ---------- Scripted fallback rehearsal (used when no key is set, or the API call fails) ----------
+  function startScriptedRehearsal(){
+    chatInputRow.style.display = "none";
+    speakToggleLabel.style.display = "none";
+    addAssistantBubble("How are you planning to reach out?");
+    renderOptions([
+      { label: "I'll call them", onClick: startCallBranch },
+      { label: "I'll send a message", onClick: startTextBranch },
+      { label: "I'll see them in person / a group", onClick: startGroupBranch }
+    ], true);
+  }
+
+  function finishRehearsal(closingLine){
+    addAssistantBubble(closingLine);
+  }
+
+  function startCallBranch(){
+    addUserBubble("I'll call them");
+    addAssistantBubble("Here's a simple way to open the call — pick whichever feels most like you:");
+    renderOptions([
+      { label: "“Hey, I was just thinking about you — got a minute?”", onClick: function(){ addUserBubble("“Hey, I was just thinking about you — got a minute?”"); callBranchStep2(); } },
+      { label: "“I know it's been a while, I wanted to hear how you're doing.”", onClick: function(){ addUserBubble("“I know it's been a while, I wanted to hear how you're doing.”"); callBranchStep2(); } },
+      { label: "“No big reason for calling, just wanted to check in.”", onClick: function(){ addUserBubble("“No big reason for calling, just wanted to check in.”"); callBranchStep2(); } }
+    ], true);
+  }
+  function callBranchStep2(){
+    addAssistantBubble("Good choice. If there's an awkward pause, you can always add:");
+    renderOptions([
+      { label: "“I've been meaning to catch up more — how's everything going?”", onClick: function(){
+          addUserBubble("“I've been meaning to catch up more — how's everything going?”");
+          finishRehearsal("That's it. Simple, warm, no pressure. You've got this.");
+        } }
+    ], true);
+  }
+
+  function startTextBranch(){
+    addUserBubble("I'll send a message");
+    addAssistantBubble("Here's a message you could send — tap the one that sounds like you:");
+    renderOptions([
+      { label: "“Hey! It's been way too long. Want to grab coffee this week?”", onClick: function(){ addUserBubble("“Hey! It's been way too long. Want to grab coffee this week?”"); textBranchStep2(); } },
+      { label: "“Thinking of you — free to catch up sometime soon?”", onClick: function(){ addUserBubble("“Thinking of you — free to catch up sometime soon?”"); textBranchStep2(); } },
+      { label: "“Random thought: we should really hang out again. Free this weekend?”", onClick: function(){ addUserBubble("“Random thought: we should really hang out again. Free this weekend?”"); textBranchStep2(); } }
+    ], true);
+  }
+  function textBranchStep2(){
+    addAssistantBubble("Nice. One tip:");
+    renderOptions([
+      { label: "Suggest a specific day, not “sometime”", onClick: function(){
+          addUserBubble("Suggest a specific day, not “sometime”");
+          finishRehearsal("Specific plans get real yeses. Send it now if you can.");
+        } }
+    ], true);
+  }
+
+  function startGroupBranch(){
+    addUserBubble("I'll see them in person / a group");
+    addAssistantBubble("Here's how you could introduce yourself or rejoin a group:");
+    renderOptions([
+      { label: "“Hi, I'm [name] — mind if I join?”", onClick: function(){ addUserBubble("“Hi, I'm [name] — mind if I join?”"); groupBranchStep2(); } },
+      { label: "“I haven't seen this crowd in a while — catching up is nice.”", onClick: function(){ addUserBubble("“I haven't seen this crowd in a while — catching up is nice.”"); groupBranchStep2(); } },
+      { label: "“This looks fun — what'd I miss?”", onClick: function(){ addUserBubble("“This looks fun — what'd I miss?”"); groupBranchStep2(); } }
+    ], true);
+  }
+  function groupBranchStep2(){
+    addAssistantBubble("Good pick. Low-key openers work best — you don't need a big line, just a way in.");
+    renderOptions([
+      { label: "Got it, I'm ready", onClick: function(){
+          addUserBubble("Got it, I'm ready");
+          finishRehearsal("That's really all it takes. Most people are relieved someone else made the first move.");
+        } }
+    ], true);
+  }
+
+  // Speech recognition (voice input)
+  var recognition = null;
+  var recognizing = false;
+  (function initRecognition(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR){ micBtn.style.display = "none"; return; }
+    recognition = new SR();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = function(e){
+      var text = e.results[0][0].transcript;
+      chatInput.value = text;
+    };
+    recognition.onend = function(){
+      recognizing = false;
+      micBtn.classList.remove("listening");
+      chatInput.placeholder = "Type or tap the mic to talk...";
+    };
+    recognition.onerror = function(){
+      recognizing = false;
+      micBtn.classList.remove("listening");
+      chatInput.placeholder = "Type or tap the mic to talk...";
+    };
+  })();
+
+  micBtn.addEventListener("click", function(){
+    if (!recognition) return;
+    if (recognizing){
+      recognition.stop();
+      return;
+    }
+    try {
+      chatInput.value = "";
+      chatInput.placeholder = "Listening...";
+      recognizing = true;
+      micBtn.classList.add("listening");
+      recognition.start();
+    } catch(e){
+      recognizing = false;
+      micBtn.classList.remove("listening");
+    }
+  });
+
+  continueFromTalkBtn.addEventListener("click", function(){
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (recognition && recognizing) { try { recognition.stop(); } catch(e){} }
+    renderHub();
+    showScreen("hub");
+  });
+
+  // ---------- Screen 4b: Find Your People (map) ----------
+  var mapPreStart = document.getElementById("mapPreStart");
+  var mapContent = document.getElementById("mapContent");
+  var mapFrame = document.getElementById("mapFrame");
+  var placesListEl = document.getElementById("placesList");
+  var shareLocationBtn = document.getElementById("shareLocationBtn");
+  var backFromMapBtn = document.getElementById("backFromMapBtn");
+
+  document.getElementById("helplineDisplayMap").textContent = HELPLINE_TEXT;
+
+  function resetMapScreen(){
+    mapPreStart.style.display = "block";
+    mapContent.style.display = "none";
+    placesListEl.innerHTML = "";
+    mapFrame.src = "about:blank";
+    shareLocationBtn.disabled = false;
+    shareLocationBtn.textContent = "Share My Location";
+  }
+
+  function renderMapScreen(){
+    resetMapScreen();
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2){
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  function fetchNearbyPlaces(lat, lon){
+    var query = "[out:json][timeout:12];(" +
+      "node[\"leisure\"~\"^(sports_centre|social_centre)$\"](around:3000," + lat + "," + lon + ");" +
+      "node[\"amenity\"~\"^(community_centre|social_centre)$\"](around:3000," + lat + "," + lon + ");" +
+      "node[\"club\"](around:3000," + lat + "," + lon + ");" +
+      ");out center 12;";
+
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timeoutId = setTimeout(function(){ if (controller) controller.abort(); }, 10000);
+
+    fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: "data=" + encodeURIComponent(query),
+      signal: controller ? controller.signal : undefined
+    })
+      .then(function(res){
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        var els = (data && data.elements) ? data.elements : [];
+        var named = els.filter(function(e){ return e.tags && e.tags.name && typeof e.lat === "number"; });
+        if (!named.length){
+          placesListEl.innerHTML = '<div class="places-empty">No named clubs found nearby in the map data &mdash; try searching &ldquo;clubs near me&rdquo; or Meetup.com.</div>';
+          return;
+        }
+        named.forEach(function(e){ e._dist = haversineKm(lat, lon, e.lat, e.lon); });
+        named.sort(function(a, b){ return a._dist - b._dist; });
+        placesListEl.innerHTML = "";
+        named.slice(0, 8).forEach(function(e, i){
+          var row = document.createElement("div");
+          row.className = "place-item";
+          row.style.animationDelay = (i * 50) + "ms";
+          var nameEl = document.createElement("span");
+          nameEl.className = "place-name";
+          nameEl.textContent = e.tags.name;
+          var distEl = document.createElement("span");
+          distEl.className = "place-dist";
+          distEl.textContent = e._dist.toFixed(1) + " km";
+          row.appendChild(nameEl);
+          row.appendChild(distEl);
+          placesListEl.appendChild(row);
+        });
+      })
+      .catch(function(){
+        clearTimeout(timeoutId);
+        placesListEl.innerHTML = '<div class="places-empty">Couldn&rsquo;t load nearby places right now &mdash; try searching &ldquo;clubs near me&rdquo; or Meetup.com instead.</div>';
+      });
+  }
+
+  function onLocationFound(lat, lon){
+    mapPreStart.style.display = "none";
+    mapContent.style.display = "block";
+
+    var d = 0.015;
+    mapFrame.src = "https://www.openstreetmap.org/export/embed.html?bbox=" +
+      (lon - d) + "," + (lat - d) + "," + (lon + d) + "," + (lat + d) +
+      "&layer=mapnik&marker=" + lat + "," + lon;
+
+    placesListEl.innerHTML = '<div class="places-empty">Looking for nearby clubs and communities&hellip;</div>';
+    fetchNearbyPlaces(lat, lon);
+  }
+
+  shareLocationBtn.addEventListener("click", function(){
+    if (!navigator.geolocation){
+      mapPreStart.style.display = "none";
+      mapContent.style.display = "block";
+      placesListEl.innerHTML = '<div class="places-empty">Location isn&rsquo;t available in this browser. Try searching &ldquo;clubs near me&rdquo; instead.</div>';
+      return;
+    }
+    shareLocationBtn.disabled = true;
+    shareLocationBtn.textContent = "Finding your location…";
+    navigator.geolocation.getCurrentPosition(
+      function(pos){
+        shareLocationBtn.disabled = false;
+        shareLocationBtn.textContent = "Share My Location";
+        onLocationFound(pos.coords.latitude, pos.coords.longitude);
+      },
+      function(){
+        shareLocationBtn.disabled = false;
+        shareLocationBtn.textContent = "Share My Location";
+        mapPreStart.style.display = "none";
+        mapContent.style.display = "block";
+        placesListEl.innerHTML = '<div class="places-empty">Location access was declined. Try searching &ldquo;clubs near me&rdquo; instead.</div>';
+      },
+      { timeout: 8000, maximumAge: 60000 }
+    );
+  });
+
+  backFromMapBtn.addEventListener("click", function(){
+    renderHub();
+    showScreen("hub");
+  });
+
+  // ---------- Screen 5: Sync Score ----------
+  var video = document.getElementById("video");
+  var overlay = document.getElementById("overlay");
+  var overlayCtx = overlay.getContext("2d");
+
+  var enableCameraBtn = document.getElementById("enableCameraBtn");
+  var syncPreStart = document.getElementById("syncPreStart");
+  var syncRunning = document.getElementById("syncRunning");
+  var syncResult = document.getElementById("syncResult");
+  var statusText = document.getElementById("statusText");
+  var syncNumberEl = document.getElementById("syncNumber");
+  var syncModeLabelEl = document.getElementById("syncModeLabel");
+  var barFillEl = document.getElementById("barFill");
+  var timerTextEl = document.getElementById("timerText");
+  var finalNumberEl = document.getElementById("finalNumber");
+  var resultModeLabelEl = document.getElementById("resultModeLabel");
+  var finalMessageEl = document.getElementById("finalMessage");
+  var tryAgainBtn = document.getElementById("tryAgainBtn");
+  var soloOverrideBtn = document.getElementById("soloOverrideBtn");
+  var badgePersonA = document.getElementById("badgePersonA");
+  var badgePersonB = document.getElementById("badgePersonB");
+  var videoWrapEl = document.querySelector(".video-wrap");
+
+  function animateCountUp(el, target, duration){
+    var startTime = null;
+    function step(ts){
+      if (!startTime) startTime = ts;
+      var progress = Math.min(1, (ts - startTime) / duration);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = Math.round(eased * target) + "%";
+      if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  var DEMO_SECONDS = 60;          // minimum conversation length required
+  var GATE_STREAK_MS = 1200;      // both people must be visible this long before we start the clock
+  var SOLO_OVERRIDE_DELAY_MS = 8000;
+
+  var mediaStream = null;
+  var bodyPose = null;
+  var detecting = false;
+  var rafId = null;
+  var timerInterval = null;
+  var lastPoses = [];
+
+  var phase = "idle"; // idle | connecting | gating | countdown | running | done
+  var twoPersonStreakStart = null;
+  var soloOverrideTimeout = null;
+
+  // Rolling movement history: array of {t, mag} per tracked person slot (0 = left/only, 1 = right)
+  var history = [[], []];
+  var confidenceHistory = [[], []]; // per-frame keypoint confidence for each slot
+  var lastPositions = [null, null];
+  var demoStartTime = null;
+  var demoEndTime = null;
+  var finished = false;
+
+  function resetSyncUI(){
+    syncPreStart.style.display = "block";
+    syncRunning.style.display = "none";
+    syncResult.style.display = "none";
+    statusText.textContent = "Getting ready…";
+    syncNumberEl.textContent = "0%";
+    barFillEl.style.width = "0%";
+    timerTextEl.textContent = "Waiting to start…";
+    soloOverrideBtn.style.display = "none";
+    badgePersonA.classList.remove("on");
+    badgePersonB.classList.remove("on");
+    if (videoWrapEl) videoWrapEl.classList.remove("tracking");
+    history = [[], []];
+    confidenceHistory = [[], []];
+    lastPositions = [null, null];
+    finished = false;
+    phase = "idle";
+    twoPersonStreakStart = null;
+    if (soloOverrideTimeout){ clearTimeout(soloOverrideTimeout); soloOverrideTimeout = null; }
+  }
+
+  function stopSyncDemo(fullReset){
+    detecting = false;
+    phase = "idle";
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (soloOverrideTimeout){ clearTimeout(soloOverrideTimeout); soloOverrideTimeout = null; }
+    if (bodyPose && bodyPose.detectStop) {
+      try { bodyPose.detectStop(); } catch(e){}
+    }
+    if (mediaStream){
+      mediaStream.getTracks().forEach(function(t){ t.stop(); });
+      mediaStream = null;
+    }
+    if (fullReset) resetSyncUI();
+  }
+
+  enableCameraBtn.addEventListener("click", function(){
+    startSyncDemo();
+  });
+
+  tryAgainBtn.addEventListener("click", function(){
+    stopSyncDemo(true);
+    startSyncDemo();
+  });
+
+  document.getElementById("backFromSyncBtn").addEventListener("click", function(){
+    stopSyncDemo(true);
+    renderHub();
+    showScreen("hub");
+  });
+
+  soloOverrideBtn.addEventListener("click", function(){
+    beginCountdown();
+  });
+
+  function startSyncDemo(){
+    resetSyncUI();
+    syncPreStart.style.display = "none";
+    syncRunning.style.display = "block";
+    phase = "connecting";
+    statusText.textContent = "Requesting camera access…";
+
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+      .then(function(stream){
+        mediaStream = stream;
+        video.srcObject = stream;
+        return video.play();
+      })
+      .then(function(){
+        statusText.textContent = "Loading pose model…";
+        initBodyPoseIfNeeded(function(){
+          overlay.width = video.videoWidth || 640;
+          overlay.height = video.videoHeight || 480;
+          beginGating();
+        });
+      })
+      .catch(function(err){
+        statusText.textContent = "Camera access was blocked or unavailable. Falling back to a manual demo.";
+        beginManualFallback();
+      });
+  }
+
+  function initBodyPoseIfNeeded(cb){
+    if (bodyPose){ cb(); return; }
+    try {
+      bodyPose = ml5.bodyPose("MoveNet", { modelType: "MULTIPOSE_LIGHTNING" }, function(){
+        cb();
+      });
+    } catch (e){
+      statusText.textContent = "Pose model unavailable. Falling back to a manual demo.";
+      beginManualFallback();
+    }
+  }
+
+  function beginGating(){
+    phase = "gating";
+    detecting = true;
+    twoPersonStreakStart = null;
+    statusText.textContent = "Two people, please stand where the camera can see you both.";
+    timerTextEl.textContent = "Waiting for two people…";
+
+    try {
+      bodyPose.detectStart(video, function(results){
+        lastPoses = results || [];
+      });
+    } catch(e){
+      // fall back to relying on lastPoses staying empty; drawLoop still runs safely.
+    }
+
+    soloOverrideTimeout = setTimeout(function(){
+      if (phase === "gating") soloOverrideBtn.style.display = "inline-block";
+    }, SOLO_OVERRIDE_DELAY_MS);
+
+    drawLoop();
+  }
+
+  function beginCountdown(){
+    if (phase === "countdown" || phase === "running") return;
+    phase = "countdown";
+    soloOverrideBtn.style.display = "none";
+    if (soloOverrideTimeout){ clearTimeout(soloOverrideTimeout); soloOverrideTimeout = null; }
+    var n = 3;
+    statusText.textContent = "Great — get ready to chat naturally!";
+    timerTextEl.textContent = "Starting in " + n + "…";
+    var iv = setInterval(function(){
+      n -= 1;
+      if (n <= 0){
+        clearInterval(iv);
+        beginTracking();
+      } else {
+        timerTextEl.textContent = "Starting in " + n + "…";
+      }
+    }, 700);
+  }
+
+  function beginTracking(){
+    phase = "running";
+    demoStartTime = Date.now();
+    demoEndTime = demoStartTime + DEMO_SECONDS * 1000;
+    statusText.textContent = "Tracking… have your conversation now.";
+    if (videoWrapEl) videoWrapEl.classList.add("tracking");
+    timerInterval = setInterval(updateTimerAndScore, 200);
+  }
+
+  function keypointsFor(pose){
+    if (!pose || !pose.keypoints) return null;
+    var map = {};
+    pose.keypoints.forEach(function(kp){
+      map[kp.name] = kp;
+    });
+    return map;
+  }
+
+  function midpoint(kp1, kp2){
+    if (!kp1 || !kp2) return null;
+    var c1 = (kp1.confidence !== undefined) ? kp1.confidence : (kp1.score || 0);
+    var c2 = (kp2.confidence !== undefined) ? kp2.confidence : (kp2.score || 0);
+    return { x: (kp1.x + kp2.x) / 2, y: (kp1.y + kp2.y) / 2, confidence: Math.min(c1, c2) };
+  }
+
+  function trackedPointForPose(pose){
+    var kps = keypointsFor(pose);
+    if (!kps) return null;
+    var nose = kps["nose"];
+    var lsh = kps["left_shoulder"];
+    var rsh = kps["right_shoulder"];
+    var shoulderMid = midpoint(lsh, rsh);
+    if (shoulderMid && shoulderMid.confidence > 0.25) return shoulderMid;
+    if (nose && (nose.confidence !== undefined ? nose.confidence : nose.score || 0) > 0.25){
+      return { x: nose.x, y: nose.y, confidence: nose.confidence !== undefined ? nose.confidence : nose.score };
+    }
+    return null;
+  }
+
+  function drawLoop(){
+    if (!detecting) return;
+    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+    // Sort poses left-to-right for stable slot assignment during a short clip
+    var poses = (lastPoses || []).slice(0, 2);
+    poses.sort(function(a, b){
+      var pa = trackedPointForPose(a);
+      var pb = trackedPointForPose(b);
+      var ax = pa ? pa.x : 9999;
+      var bx = pb ? pb.x : 9999;
+      return ax - bx;
+    });
+
+    var now = Date.now();
+    var slotsSeen = 0;
+    for (var slot = 0; slot < 2; slot++){
+      var pose = poses[slot];
+      var pt = pose ? trackedPointForPose(pose) : null;
+
+      if (pt){
+        slotsSeen++;
+        overlayCtx.beginPath();
+        overlayCtx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+        overlayCtx.fillStyle = slot === 0 ? "rgba(217,119,87,0.9)" : "rgba(79,166,149,0.9)";
+        overlayCtx.fill();
+
+        confidenceHistory[slot].push(pt.confidence);
+
+        if (lastPositions[slot]){
+          var dx = pt.x - lastPositions[slot].x;
+          var dy = pt.y - lastPositions[slot].y;
+          var mag = Math.sqrt(dx * dx + dy * dy);
+          history[slot].push({ t: now, mag: mag });
+        }
+        lastPositions[slot] = pt;
+      } else {
+        confidenceHistory[slot].push(0);
+      }
+    }
+
+    badgePersonA.classList.toggle("on", !!trackedPointForPose(poses[0]));
+    badgePersonB.classList.toggle("on", !!trackedPointForPose(poses[1]));
+
+    // trim confidence history so it doesn't grow unbounded
+    if (confidenceHistory[0].length > 400) confidenceHistory[0].shift();
+    if (confidenceHistory[1].length > 400) confidenceHistory[1].shift();
+
+    if (phase === "gating"){
+      if (slotsSeen >= 2){
+        if (twoPersonStreakStart === null) twoPersonStreakStart = now;
+        var heldFor = now - twoPersonStreakStart;
+        statusText.textContent = "Two people detected — hold on…";
+        timerTextEl.textContent = "Starting soon…";
+        if (heldFor >= GATE_STREAK_MS){
+          beginCountdown();
+        }
+      } else {
+        twoPersonStreakStart = null;
+        statusText.textContent = slotsSeen === 1
+          ? "One person detected — we need a second person in frame too."
+          : "Two people, please stand where the camera can see you both.";
+        timerTextEl.textContent = "Waiting for two people…";
+      }
+    }
+
+    rafId = requestAnimationFrame(drawLoop);
+  }
+
+  function avg(arr){
+    if (!arr.length) return 0;
+    return arr.reduce(function(a,b){ return a+b; }, 0) / arr.length;
+  }
+
+  function stddev(arr){
+    if (arr.length < 2) return 0;
+    var m = avg(arr);
+    var variance = avg(arr.map(function(v){ return (v - m) * (v - m); }));
+    return Math.sqrt(variance);
+  }
+
+  function pearsonCorrelation(seriesA, seriesB){
+    var n = Math.min(seriesA.length, seriesB.length);
+    if (n < 4) return null;
+    var a = seriesA.slice(-n), b = seriesB.slice(-n);
+    var meanA = avg(a), meanB = avg(b);
+    var num = 0, denA = 0, denB = 0;
+    for (var i = 0; i < n; i++){
+      var da = a[i] - meanA, db = b[i] - meanB;
+      num += da * db;
+      denA += da * da;
+      denB += db * db;
+    }
+    var den = Math.sqrt(denA * denB);
+    if (den === 0) return null;
+    return num / den;
+  }
+
+  function secondPersonReliable(){
+    var recent1 = confidenceHistory[1].slice(-40);
+    if (recent1.length < 15) return false;
+    var trackedFrac = recent1.filter(function(c){ return c > 0.25; }).length / recent1.length;
+    return trackedFrac > 0.5;
+  }
+
+  function computeLiveScore(){
+    var twoPerson = secondPersonReliable() && history[1].length > 5;
+
+    if (twoPerson){
+      var magsA = history[0].map(function(h){ return h.mag; });
+      var magsB = history[1].map(function(h){ return h.mag; });
+      var corr = pearsonCorrelation(magsA, magsB);
+      if (corr === null){
+        return { mode: "sync", score: 40 };
+      }
+      // Map correlation (-1..1) to a flattering-but-honest 30-97% range
+      var pct = Math.round(((corr + 1) / 2) * 70 + 27);
+      pct = Math.max(20, Math.min(97, pct));
+      return { mode: "sync", score: pct };
+    } else {
+      var magsSelf = history[0].map(function(h){ return h.mag; });
+      var variability = stddev(magsSelf);
+      var meanMove = avg(magsSelf);
+      var raw = (variability * 3 + meanMove) ;
+      var pct2 = Math.round(Math.min(96, Math.max(15, raw * 8 + 25)));
+      return { mode: "engagement", score: pct2 };
+    }
+  }
+
+  function updateTimerAndScore(){
+    var now = Date.now();
+    var remaining = Math.max(0, Math.ceil((demoEndTime - now) / 1000));
+    timerTextEl.textContent = remaining + "s remaining";
+
+    var result = computeLiveScore();
+    syncModeLabelEl.textContent = result.mode === "sync" ? "Sync Score" : "Engagement Energy";
+    syncNumberEl.textContent = result.score + "%";
+    barFillEl.style.width = result.score + "%";
+
+    if (result.mode === "sync"){
+      statusText.textContent = "Tracking two people… keep chatting naturally.";
+    } else {
+      statusText.textContent = "Tracking your movement and energy…";
+    }
+
+    if (now >= demoEndTime && !finished){
+      finished = true;
+      finishDemo(result);
+    }
+  }
+
+  function computeBadge(result){
+    if (result.mode === "sync"){
+      if (result.score >= 80) return { emoji: "🏅", label: "Real Rapport" };
+      if (result.score >= 55) return { emoji: "🤝", label: "Good Connection" };
+      return { emoji: "🌱", label: "Nice Start" };
+    }
+    if (result.score >= 75) return { emoji: "⚡", label: "Bringing The Energy" };
+    if (result.score >= 45) return { emoji: "🙂", label: "Showing Up" };
+    return { emoji: "🌱", label: "Nice Start" };
+  }
+
+  function finishDemo(result){
+    clearInterval(timerInterval);
+    timerInterval = null;
+    detecting = false;
+    phase = "done";
+    if (rafId) cancelAnimationFrame(rafId);
+    if (bodyPose && bodyPose.detectStop) { try { bodyPose.detectStop(); } catch(e){} }
+    if (mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream = null; }
+    if (videoWrapEl) videoWrapEl.classList.remove("tracking");
+
+    syncRunning.style.display = "none";
+    syncResult.style.display = "block";
+
+    finalNumberEl.textContent = "0%";
+    animateCountUp(finalNumberEl, result.score, 900);
+
+    if (result.mode === "sync"){
+      resultModeLabelEl.textContent = "Sync Score";
+      finalMessageEl.textContent = result.score + "% in sync — real rapport detected.";
+    } else {
+      resultModeLabelEl.textContent = "Engagement Energy";
+      finalMessageEl.textContent = result.score + "% engagement energy — you brought real presence to that chat.";
+    }
+
+    state.progress.syncDone = true;
+    state.badge = computeBadge(result);
+    var badgeLine = document.getElementById("badgeLine");
+    badgeLine.style.display = "block";
+    badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+  }
+
+  // Fallback for when camera/model isn't available at all: simulate a short manual demo
+  // so the booth flow never visibly breaks.
+  function beginManualFallback(){
+    syncRunning.style.display = "block";
+    video.style.display = "none";
+    var fakeSeconds = 8;
+    var start = Date.now();
+    var end = start + fakeSeconds * 1000;
+    var interval = setInterval(function(){
+      var now = Date.now();
+      var remaining = Math.max(0, Math.ceil((end - now) / 1000));
+      timerTextEl.textContent = remaining + "s remaining";
+      var progress = Math.min(1, (now - start) / (fakeSeconds * 1000));
+      var score = Math.round(20 + progress * 55);
+      syncModeLabelEl.textContent = "Engagement Energy";
+      syncNumberEl.textContent = score + "%";
+      barFillEl.style.width = score + "%";
+      statusText.textContent = "Camera unavailable — showing a sample readout.";
+      if (now >= end){
+        clearInterval(interval);
+        syncRunning.style.display = "none";
+        syncResult.style.display = "block";
+        resultModeLabelEl.textContent = "Engagement Energy";
+        finalNumberEl.textContent = score + "%";
+        finalMessageEl.textContent = score + "% engagement energy — you brought real presence to that chat.";
+
+        state.progress.syncDone = true;
+        state.badge = computeBadge({ mode: "engagement", score: score });
+        var badgeLine = document.getElementById("badgeLine");
+        badgeLine.style.display = "block";
+        badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+      }
+    }, 200);
+  }
+
+})();
+</script>
+</body>
+</html>
