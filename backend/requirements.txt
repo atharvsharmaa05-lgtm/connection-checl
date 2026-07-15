@@ -1,0 +1,19 @@
+# Runtime dependencies for the Closer backend (serving plane only).
+# Training / evaluation deps (torch, transformers, trl, peft, vllm) live in
+# training/requirements.txt and are intentionally NOT installed on API servers.
+
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+pydantic-settings>=2.2
+SQLAlchemy>=2.0
+numpy>=1.26
+httpx>=0.27
+python-multipart>=0.0.9
+groq>=0.11            # LLM provider (llm_provider="groq"); key stays server-side
+
+# Optional, enabled via settings when available:
+#   redis>=5.0            (sessions / cache / celery broker)
+#   celery>=5.3           (background tasks)
+#   psycopg[binary]>=3.1  (PostgreSQL driver; SQLite is used by default in dev)
+#   presidio-analyzer     (production PII detection; a regex fallback ships here)

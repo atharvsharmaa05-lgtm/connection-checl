@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Connection Check</title>
+<title>Closer</title>
 <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
 <style>
   :root{
@@ -475,6 +475,17 @@
   }
   .gate-badge.on{ background: var(--ok); border-color: var(--ok); color: #08211C; }
 
+  /* Live camera-detection metrics */
+  .metrics-row{ display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
+  .metric{
+    display: flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface-2); font-size: 0.9rem; font-weight: 600;
+  }
+  .metric-label{ color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.72rem; }
+  .metric-val{ color: var(--text); min-width: 1.6em; text-align: left; }
+  .metric-dot{ width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: background .2s; }
+  .metric-dot.on{ background: var(--ok); box-shadow: 0 0 8px rgba(79,166,149,0.6); }
+
   .sync-readout{ margin: 20px 0; }
   .sync-number{ font-size: 4.2rem; font-weight: 800; color: var(--primary); line-height: 1; }
   .sync-mode-label{ font-size: 1rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -507,6 +518,110 @@
   .status-text{ font-size: 1.1rem; color: var(--text); font-weight: 500; margin-bottom: 10px; min-height: 1.4em; }
 
   .footer-note{ margin-top: 26px; font-size: 0.95rem; color: var(--muted); }
+
+  /* Sync: explicit webcam consent gate */
+  .consent-gate{
+    text-align: left; border: 1px solid var(--line); background: var(--surface-2);
+    border-radius: 14px; padding: 18px 20px; margin: 8px 0 20px;
+  }
+  .consent-title{ font-weight: 700; margin-bottom: 10px; }
+  .consent-points{ margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+  .consent-points strong{ color: var(--text); }
+  .consent-check{ display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.95rem; }
+  .consent-check input{ margin-top: 2px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+  .btn[disabled]{ opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Sync: visible recording-status indicator (sits over the video, not mirrored) */
+  .rec-indicator{
+    position: absolute; top: 12px; left: 12px; z-index: 3;
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(0,0,0,0.58); color: #fff;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .rec-dot{ width: 10px; height: 10px; border-radius: 50%; background: var(--danger);
+    animation: recBlink 1.4s ease-in-out infinite; }
+  @keyframes recBlink{ 0%,100%{ opacity: 1; } 50%{ opacity: 0.2; } }
+
+  .sync-controls{ display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* Sync: neutral observations (no psychological conclusions) */
+  .observation-list{ list-style: none; padding: 0; margin: 18px auto; max-width: 460px; text-align: left; }
+  .observation-list li{
+    padding: 12px 16px; margin-bottom: 10px; border-radius: 12px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    font-size: 1rem; line-height: 1.45; color: var(--text);
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .observation-list li::before{ content: "•"; color: var(--primary); font-weight: 800; margin-right: 8px; }
+
+  /* ===== Redesign: app shell with a header + top tabs ===== */
+  .app-header{
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    background: rgba(14,15,18,0.82); backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .app-header-inner{ max-width: 800px; margin: 0 auto; padding: 14px 24px 0; }
+  .app-brand{
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 10px;
+  }
+  .app-brand .reset-link{ font-size: 0.85rem; font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer; font-family: inherit; }
+  .app-brand .reset-link:hover{ color: var(--primary); }
+  .tab-strip{ display: flex; gap: 2px; }
+  .tab-btn{
+    flex: 1; appearance: none; background: transparent; border: 0; cursor: pointer;
+    color: var(--muted); font-family: inherit; font-size: 0.98rem; font-weight: 600;
+    padding: 10px 6px 13px; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s;
+  }
+  .tab-btn:hover{ color: var(--text); }
+  .tab-btn.active{ color: var(--primary); border-bottom-color: var(--primary); }
+  body.tabbed #app{ align-items: flex-start; padding-top: 118px; }
+  body.tabbed .restart-btn{ display: none; }
+  body.tabbed .screen{ text-align: left; }
+
+  /* ===== Home dashboard ===== */
+  .dash-score-row{ display: flex; align-items: baseline; gap: 12px; margin: 4px 0 18px; }
+  .dash-toolkit{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .dash-card{
+    text-align: left; background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px; cursor: pointer; transition: transform .15s, border-color .15s;
+    font-family: inherit; color: var(--text);
+  }
+  .dash-card:hover{ transform: translateY(-2px); border-color: var(--primary); }
+  .dash-card .dc-icon{ font-size: 1.5rem; }
+  .dash-card .dc-title{ font-weight: 700; margin-top: 6px; }
+  .dash-card .dc-desc{ color: var(--muted); font-size: 0.9rem; margin-top: 2px; line-height: 1.4; }
+  .dash-card .dc-status{ font-size: 0.8rem; color: var(--ok); font-weight: 700; margin-top: 8px; }
+
+  /* ===== People tab: sub-tabs + peer 'radar' map ===== */
+  .sub-tabs{ display: flex; gap: 8px; margin: 4px 0 18px; }
+  .sub-tab{ flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-weight: 600; font-family: inherit; cursor: pointer; transition: color .15s, border-color .15s; }
+  .sub-tab.active{ color: var(--primary); border-color: var(--primary); }
+  .peer-gate{ text-align: center; }
+  .radar-wrap{ position: relative; width: 100%; max-width: 400px; margin: 8px auto 16px; aspect-ratio: 1 / 1; }
+  .radar{ width: 100%; height: 100%; display: block; touch-action: none; }
+  .peer-list{ display: flex; flex-direction: column; gap: 8px; }
+  .peer-item{
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; text-align: left;
+  }
+  .peer-item .pi-handle{ font-weight: 700; }
+  .peer-item .pi-meta{ color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  .peer-badge{ background: rgba(217,119,87,0.16); color: var(--primary); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 700; }
+  .notice-box{ background: var(--danger-bg); border: 1px solid var(--danger); border-radius: 12px; padding: 12px 14px; color: var(--text); font-size: 0.95rem; margin: 10px 0; line-height: 1.5; }
+  .waves-inbox{ display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .wave-card{ display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--primary); border-radius: 12px; padding: 12px 14px; }
+  .wave-actions{ display: flex; gap: 6px; }
+
+  /* ===== Peer chat overlay ===== */
+  .peer-chat{ position: fixed; inset: 0; z-index: 40; background: rgba(14,15,18,0.94); display: none; flex-direction: column; padding: 18px; }
+  .peer-chat.open{ display: flex; }
+  .peer-chat-head{ display: flex; align-items: center; justify-content: space-between; max-width: 640px; width: 100%; margin: 0 auto 10px; }
+  .peer-chat-head .pc-title{ font-weight: 800; font-size: 1.1rem; }
+  .peer-chat-log{ flex: 1; overflow-y: auto; max-width: 640px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 6px 2px; }
+  .peer-chat-row{ display: flex; gap: 8px; max-width: 640px; width: 100%; margin: 10px auto 0; }
 </style>
 </head>
 <body>
@@ -519,6 +634,35 @@
 <div class="grain" aria-hidden="true"></div>
 
 <button class="restart-btn" id="globalRestartBtn">&#8635; Restart</button>
+
+<!-- App shell header + top tabs (shown after the assessment) -->
+<header class="app-header" id="appHeader" style="display:none;">
+  <div class="app-header-inner">
+    <div class="app-brand">
+      <span>Closer</span>
+      <button class="reset-link" id="resetLink" type="button">&#8635; Start over</button>
+    </div>
+    <nav class="tab-strip" id="tabStrip">
+      <button class="tab-btn" data-tab="home" type="button">Home</button>
+      <button class="tab-btn" data-tab="practice" type="button">Practice</button>
+      <button class="tab-btn" data-tab="people" type="button">People</button>
+      <button class="tab-btn" data-tab="sync" type="button">Sync</button>
+    </nav>
+  </div>
+</header>
+
+<!-- Peer chat overlay (opens from the People tab once a wave is mutual) -->
+<div class="peer-chat" id="peerChat">
+  <div class="peer-chat-head">
+    <div class="pc-title" id="peerChatTitle">Chat</div>
+    <button class="btn btn-outline btn-small" id="peerChatClose" type="button">Close</button>
+  </div>
+  <div class="peer-chat-log" id="peerChatLog"></div>
+  <div class="peer-chat-row">
+    <input type="text" id="peerChatInput" class="chat-input" placeholder="Say hi..." />
+    <button class="btn btn-primary send-btn" id="peerChatSend" type="button">Send</button>
+  </div>
+</div>
 
 <div id="app">
 
@@ -533,7 +677,7 @@
         <circle cx="54" cy="54" r="6" class="node node3" fill="#D97757"/>
       </svg>
       <div class="eyebrow">A 2-MINUTE CHECK-IN</div>
-      <h1>Connection Check</h1>
+      <h1>Closer</h1>
       <p class="lead">Gen Z is the most connected generation in history, and the loneliest. Let's find out where you stand.</p>
       <button class="btn btn-primary" id="startBtn">Start</button>
     </div>
@@ -549,11 +693,13 @@
     </div>
   </section>
 
-  <!-- Screen 3: Prescription -->
-  <section class="screen" id="screen-prescription">
+  <!-- Home tab: main page / dashboard -->
+  <section class="screen" id="screen-home">
     <div class="card">
-      <div class="eyebrow">YOUR RESULT</div>
-      <div class="score-pill" id="scorePill"></div>
+      <div class="eyebrow">YOUR CHECK-IN</div>
+      <div class="dash-score-row">
+        <div class="score-pill" id="scorePill"></div>
+      </div>
       <h2 id="prescriptionTitle"></h2>
 
       <div class="reframe-card">
@@ -565,39 +711,7 @@
       <div class="prescription-text" id="prescriptionText"></div>
       <div class="why-line" id="whyText"></div>
 
-      <div>
-        <button class="btn btn-primary" id="continueToSyncBtn">See What's Next</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Screen 3b: Hub -->
-  <section class="screen" id="screen-hub">
-    <div class="card">
-      <div class="eyebrow">YOUR TOOLKIT</div>
-      <h2>What would you like to do?</h2>
-      <p class="lead" style="margin-bottom:28px;">Explore at your own pace &mdash; the Sync Check is required to finish.</p>
-      <div class="hub-grid">
-        <button class="feature-card" id="hubChatCard" type="button">
-          <div class="feature-icon">&#128172;</div>
-          <div class="feature-title">Practice Chat</div>
-          <div class="feature-desc">Rehearse what to say, with a bit of AI help.</div>
-          <div class="feature-status" id="hubChatStatus">Optional</div>
-        </button>
-        <button class="feature-card" id="hubMapCard" type="button">
-          <div class="feature-icon">&#128205;</div>
-          <div class="feature-title">Find Your People</div>
-          <div class="feature-desc">See clubs and support near you.</div>
-          <div class="feature-status" id="hubMapStatus">Optional</div>
-        </button>
-        <button class="feature-card required" id="hubSyncCard" type="button">
-          <div class="feature-icon">&#127909;</div>
-          <div class="feature-title">Sync Check</div>
-          <div class="feature-desc">A 60-second check-in to wrap things up.</div>
-          <div class="feature-status" id="hubSyncStatus">Required</div>
-        </button>
-      </div>
-      <button class="btn btn-primary" id="hubFinishBtn" disabled>Complete Sync Check to Finish</button>
+      <div class="badge-line" id="homeBadgeLine" style="display:none;"></div>
     </div>
   </section>
 
@@ -633,34 +747,62 @@
     </div>
   </section>
 
-  <!-- Screen 4b: Find Your People (map) -->
+  <!-- People tab: Groups near you + (opt-in) People near you -->
   <section class="screen" id="screen-map">
     <div class="card chat-card">
-      <div class="eyebrow" style="text-align:center;">FIND YOUR PEOPLE</div>
-      <h2 style="text-align:center;">What's near you</h2>
-
-      <div id="mapPreStart" style="text-align:center;">
-        <p class="lead">Share your location to see clubs, communities, and support nearby.</p>
-        <button class="btn btn-primary" id="shareLocationBtn">Share My Location</button>
-        <div class="footer-note">Used only to find nearby places &mdash; never stored or sent anywhere else.</div>
+      <div class="eyebrow">FIND YOUR PEOPLE</div>
+      <div class="sub-tabs" id="peopleSubTabs">
+        <button class="sub-tab active" data-sub="groups" type="button">Groups near you</button>
+        <button class="sub-tab" data-sub="peers" type="button">People near you</button>
       </div>
 
-      <div id="mapContent" style="display:none;">
-        <div class="map-frame-wrap">
-          <iframe id="mapFrame" title="Map of your area" loading="lazy"></iframe>
+      <!-- Sub-tab: verified groups / communities -->
+      <div id="peopleGroups">
+        <div id="mapPreStart" style="text-align:center;">
+          <p class="lead">Share your location to see clubs, communities, and support nearby.</p>
+          <button class="btn btn-primary" id="shareLocationBtn">Share My Location</button>
+          <div class="footer-note">Used only to find nearby places &mdash; never stored or sent anywhere else.</div>
         </div>
-        <h3 class="section-title">Clubs &amp; communities nearby</h3>
-        <div id="placesList" class="places-list"></div>
-
-        <h3 class="section-title">Need to talk to someone?</h3>
-        <div class="helpline-box">
-          <span class="helpline-label">LOCAL SUPPORT LINE</span>
-          <div class="helpline-display" id="helplineDisplayMap">[Insert local helpline number here]</div>
+        <div id="mapContent" style="display:none;">
+          <div class="map-frame-wrap">
+            <iframe id="mapFrame" title="Map of your area" loading="lazy"></iframe>
+          </div>
+          <h3 class="section-title">Clubs &amp; communities nearby</h3>
+          <div id="placesList" class="places-list"></div>
+          <h3 class="section-title">Need to talk to someone?</h3>
+          <div class="helpline-box">
+            <span class="helpline-label">LOCAL SUPPORT LINE</span>
+            <div class="helpline-display" id="helplineDisplayMap">[Insert local helpline number here]</div>
+          </div>
         </div>
       </div>
 
-      <div class="talk-footer">
-        <button class="btn btn-primary" id="backFromMapBtn">Back to Overview</button>
+      <!-- Sub-tab: real people nearby (opt-in, approximate location, 18+) -->
+      <div id="peoplePeers" style="display:none;">
+        <div id="peerGate" class="peer-gate">
+          <p class="lead">See other people nearby who also want to connect &mdash; and send a wave.</p>
+          <div class="footer-note" style="margin-bottom:16px; text-align:left;">
+            Your location is shown to others as a <strong>blurred ~1&nbsp;km area</strong>, never an exact
+            spot. You pick a nickname, nothing more. A private chat only opens if you <em>both</em> wave.
+            You can leave any time.
+          </div>
+          <input type="text" id="peerHandle" class="chat-input" placeholder="Pick a nickname (e.g. Alex)" style="margin-bottom:10px;" />
+          <input type="text" id="peerInterests" class="chat-input" placeholder="Interests, comma separated (e.g. chess, running)" style="margin-bottom:14px;" />
+          <label class="speak-toggle" style="justify-content:flex-start; margin-bottom:14px;">
+            <input type="checkbox" id="peerConsent" /> I agree to share my approximate area with others nearby.
+          </label>
+          <button class="btn btn-primary" id="peerJoinBtn">Join the people map</button>
+          <div id="peerGateError" class="notice-box" style="display:none;"></div>
+        </div>
+
+        <div id="peerLive" style="display:none;">
+          <div id="wavesInbox" class="waves-inbox"></div>
+          <div class="radar-wrap"><canvas id="radar" class="radar" width="400" height="400"></canvas></div>
+          <div class="footer-note" style="text-align:center; margin-top:0;">You're at the centre. Dots are people's approximate areas.</div>
+          <h3 class="section-title">People nearby</h3>
+          <div id="peerList" class="peer-list"></div>
+          <button class="btn btn-secondary btn-small" id="peerLeaveBtn" style="margin-top:16px;">Leave the people map</button>
+        </div>
       </div>
     </div>
   </section>
@@ -668,55 +810,65 @@
   <!-- Screen 5: Sync Score -->
   <section class="screen" id="screen-sync">
     <div class="card">
-      <div class="eyebrow">FINAL STEP</div>
-      <h2>Sync Score</h2>
-      <p class="lead" id="syncIntroText">Have a short, natural chat with someone next to you. We need two people in frame, for at least a minute.</p>
+      <div class="eyebrow">CONNECTION WARM-UP</div>
+      <h2>Sync Check</h2>
+      <p class="lead" id="syncIntroText">A quick, playful movement exercise. With a webcam it looks at how your <strong>movements line up over time</strong> &mdash; the timing and rhythm of small motions, not your face, mood, or personality. Do it solo, or with someone next to you.</p>
 
       <div id="syncPreStart">
-        <button class="btn btn-primary" id="enableCameraBtn">Enable Camera &amp; Start</button>
-        <div class="footer-note">Your camera feed stays on this laptop and is never recorded or uploaded.</div>
+        <div class="consent-gate">
+          <div class="consent-title">Before we turn on the camera</div>
+          <ul class="consent-points">
+            <li>The webcam is processed <strong>on this device only</strong> &mdash; as movement points, never a stored face image.</li>
+            <li><strong>No video or images are recorded, saved, or uploaded.</strong> Only a final movement-sync number leaves your device, to award a completion badge.</li>
+            <li>A <strong>&ldquo;camera on&rdquo; indicator</strong> shows the whole time, and you can stop the camera with one tap.</li>
+            <li>This measures movement timing and rhythm &mdash; not personality, mood, honesty, or health.</li>
+          </ul>
+          <label class="consent-check">
+            <input type="checkbox" id="syncConsentCheck" />
+            <span>I understand, and I consent to using my webcam for this exercise.</span>
+          </label>
+        </div>
+        <button class="btn btn-primary" id="enableCameraBtn" disabled>Enable Camera &amp; Start</button>
+        <div class="footer-note">No webcam? You can still complete a sample version.</div>
       </div>
 
       <div id="syncRunning" style="display:none;">
         <div class="video-wrap">
           <video id="video" autoplay playsinline muted></video>
           <canvas id="overlay"></canvas>
+          <div class="rec-indicator" id="recIndicator" style="display:none;"><span class="rec-dot"></span>Camera on</div>
         </div>
-        <div class="gate-badges">
-          <span class="gate-badge" id="badgePersonA">Person 1</span>
-          <span class="gate-badge" id="badgePersonB">Person 2</span>
+        <div class="metrics-row" id="metricsRow">
+          <div class="metric"><span class="metric-dot" id="mFaceDot"></span><span class="metric-label">Face</span><span class="metric-val" id="mFace">&mdash;</span></div>
+          <div class="metric"><span class="metric-dot" id="mHandsDot"></span><span class="metric-label">Gestures</span><span class="metric-val" id="mHands">&mdash;</span></div>
+          <div class="metric"><span class="metric-label">Movement</span><span class="metric-val" id="mMove">&mdash;</span></div>
+          <div class="metric"><span class="metric-label">People</span><span class="metric-val" id="mPeople">0</span></div>
         </div>
         <div class="status-text" id="statusText">Getting ready&hellip;</div>
         <div class="sync-readout">
-          <div class="sync-mode-label" id="syncModeLabel">Sync Score</div>
+          <div class="sync-mode-label" id="syncModeLabel">Movement sync</div>
           <div class="sync-number" id="syncNumber">0%</div>
         </div>
         <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
         <div class="timer-text" id="timerText">Waiting to start&hellip;</div>
-        <button class="btn btn-outline btn-small" id="soloOverrideBtn" style="display:none;">Just me &mdash; start solo demo</button>
+        <div class="sync-controls">
+          <button class="btn btn-outline btn-small" id="soloOverrideBtn" style="display:none;">Just me &mdash; start solo</button>
+          <button class="btn btn-secondary btn-small" id="stopCamBtn">Stop camera</button>
+        </div>
       </div>
 
       <div id="syncResult" style="display:none;">
-        <div class="sync-mode-label" id="resultModeLabel">Sync Score</div>
+        <div class="sync-mode-label" id="resultModeLabel">Movement sync</div>
         <div class="sync-number" id="finalNumber">0%</div>
-        <div class="final-message" id="finalMessage"></div>
+        <ul class="observation-list" id="observationList"></ul>
         <div class="badge-line" id="badgeLine" style="display:none;"></div>
+        <div class="footer-note" id="syncPrivacyNote">Camera off. Nothing was recorded or saved &mdash; only the number above left your device.</div>
         <button class="btn btn-primary" id="tryAgainBtn">Try Again</button>
         <button class="btn btn-secondary" id="backFromSyncBtn">Back to Overview</button>
       </div>
     </div>
   </section>
 
-  <!-- Screen 6: Complete -->
-  <section class="screen" id="screen-complete">
-    <div class="card">
-      <div class="eyebrow">ALL DONE</div>
-      <div class="badge-display" id="completeBadgeEmoji">&#127881;</div>
-      <h2 id="completeBadgeLabel">All Done</h2>
-      <p class="lead">Thanks for checking in with yourself today. Small steps toward connection add up.</p>
-      <button class="btn btn-primary" id="finishRestartBtn">Done &mdash; Restart for Next Person</button>
-    </div>
-  </section>
 
 </div>
 
@@ -725,18 +877,74 @@
   "use strict";
 
   // ---------- Config ----------
-  var HELPLINE_TEXT = "[Insert local helpline number here]"; // organizers: edit this line before the event
+  var HELPLINE_TEXT = "1771"; // local support line — verify before each event
   var GROQ_MODEL = "llama-3.3-70b-versatile"; // free, fast model served by Groq
   var GROQ_KEY_STORAGE = "cc_groq_api_key";
 
   // ---------- State ----------
   var state = {
     answers: [],
+    backendAnswers: {}, // item_id -> value, when the questionnaire comes from the Python API
     score: 0,
+    maxScore: null,
     tier: null, // 'low' | 'medium' | 'high'
     progress: { chatVisited: false, mapVisited: false, syncDone: false },
     badge: null
   };
+
+  // ---------- Backend integration (Python API) ----------
+  // The Python backend owns the important logic: assessment scoring + tiers, the
+  // supportive-conversation SAFETY pipeline, community search, and the Sync badge.
+  // Every call degrades gracefully — if the API is unreachable the app falls back to the
+  // original on-device logic, so the booth never shows a dead end.
+  var BACKEND = ""; // same-origin when served by the API at /app
+  if (location.protocol === "file:" || (location.port && location.port !== "8001")) {
+    BACKEND = "http://localhost:8001"; // opened standalone → talk to the dev API port
+  }
+  var _apiOverride = new URLSearchParams(location.search).get("api");
+  if (_apiOverride !== null) BACKEND = _apiOverride; // ?api=... to point elsewhere
+
+  var backend = {
+    up: false, token: null, questionnaire: null, conversationId: null,
+    result: null, showSupport: false
+  };
+
+  // Backend has 4 tiers; this UI has 3. Map without over-escalating.
+  var TIER_MAP = { low: "low", moderate: "medium", elevated: "medium", high: "high" };
+
+  function apiHeaders(){
+    var h = { "content-type": "application/json" };
+    if (backend.token) h["authorization"] = "Bearer " + backend.token;
+    return h;
+  }
+
+  function apiFetch(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign(apiHeaders(), opts.headers || {});
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, opts.timeout || 15000);
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(BACKEND + path, opts).then(function(res){
+      clearTimeout(to);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.status === 204 ? null : res.json();
+    });
+  }
+
+  function backendBootstrap(){
+    // Start an anonymous session and load the questionnaire definition from Python.
+    return apiFetch("/api/v1/sessions", { method: "POST", body: JSON.stringify({ language: "en" }) })
+      .then(function(s){
+        backend.token = s.token;
+        backend.up = true;
+        // Baseline processing consent (anonymous; no PII is collected in this flow).
+        apiFetch("/api/v1/consents", { method: "POST",
+          body: JSON.stringify({ consent_type: "processing", granted: true }) }).catch(function(){});
+        return apiFetch("/api/v1/assessments/questionnaire");
+      })
+      .then(function(q){ backend.questionnaire = q; })
+      .catch(function(){ backend.up = false; }); // stay fully offline-capable
+  }
 
   var QUESTIONS = [
     "How often do you feel that you lack companionship?",
@@ -799,36 +1007,76 @@
   var screens = {
     landing: document.getElementById("screen-landing"),
     quiz: document.getElementById("screen-quiz"),
-    prescription: document.getElementById("screen-prescription"),
-    hub: document.getElementById("screen-hub"),
+    home: document.getElementById("screen-home"),
     talk: document.getElementById("screen-talk"),
     map: document.getElementById("screen-map"),
-    sync: document.getElementById("screen-sync"),
-    complete: document.getElementById("screen-complete")
+    sync: document.getElementById("screen-sync")
   };
+  var appHeader = document.getElementById("appHeader");
+
+  // Screens that live inside the tabbed app shell (header visible).
+  var TAB_TO_SCREEN = { home: "home", practice: "talk", people: "map", sync: "sync" };
 
   function showScreen(name){
     Object.keys(screens).forEach(function(key){
-      screens[key].classList.toggle("active", key === name);
+      if (screens[key]) screens[key].classList.toggle("active", key === name);
     });
     window.scrollTo(0, 0);
   }
 
+  // Enter the tabbed shell (called once the assessment is done).
+  function enterAppShell(){
+    document.body.classList.add("tabbed");
+    appHeader.style.display = "block";
+  }
+  function exitAppShell(){
+    document.body.classList.remove("tabbed");
+    appHeader.style.display = "none";
+  }
+
+  var currentTab = null;
+  function showTab(tab){
+    currentTab = tab;
+    enterAppShell();
+    showScreen(TAB_TO_SCREEN[tab]);
+    Array.prototype.forEach.call(document.querySelectorAll("#tabStrip .tab-btn"), function(b){
+      b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+    });
+    // Per-tab lazy rendering / lifecycle.
+    if (tab !== "sync") stopSyncDemo(true);
+    if (tab === "home") renderHome();
+    else if (tab === "practice") renderTalkScreen();
+    else if (tab === "people") renderPeopleTab();
+    else if (tab === "sync") resetSyncUI();
+  }
+
+  document.querySelectorAll("#tabStrip .tab-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){ showTab(btn.getAttribute("data-tab")); });
+  });
+
   function resetApp(){
     state.answers = [];
+    state.backendAnswers = {};
     state.score = 0;
+    state.maxScore = null;
     state.tier = null;
     state.progress = { chatVisited: false, mapVisited: false, syncDone: false };
     state.badge = null;
+    backend.result = null;
+    backend.conversationId = null;
+    backend.showSupport = false;
     stopSyncDemo(true);
     resetTalkScreen();
     resetMapScreen();
+    if (typeof peerLeave === "function") peerLeave();
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     if (recognition && recognizing) { try { recognition.stop(); } catch(e){} }
+    exitAppShell();
     showScreen("landing");
   }
 
   document.getElementById("globalRestartBtn").addEventListener("click", resetApp);
+  document.getElementById("resetLink").addEventListener("click", resetApp);
 
   // ---------- Screen 1 ----------
   document.getElementById("startBtn").addEventListener("click", function(){
@@ -839,28 +1087,37 @@
 
   // ---------- Screen 2: Quiz ----------
   function renderQuestion(index){
-    document.getElementById("questionCount").textContent = "Question " + (index + 1) + " of " + QUESTIONS.length;
+    // Prefer the questionnaire served by Python; fall back to the built-in items offline.
+    var items = (backend.up && backend.questionnaire) ? backend.questionnaire.items : null;
+    var count = items ? items.length : QUESTIONS.length;
+    var qText = items ? items[index].text : QUESTIONS[index];
+    var scale = (items && backend.questionnaire.anchors)
+      ? backend.questionnaire.anchors.map(function(a){ return { label: a.label, value: a.value }; })
+      : SCALE;
+
+    document.getElementById("questionCount").textContent = "Question " + (index + 1) + " of " + count;
 
     var progressEl = document.getElementById("quizProgress");
     progressEl.innerHTML = "";
-    for (var i = 0; i < QUESTIONS.length; i++){
+    for (var i = 0; i < count; i++){
       var dot = document.createElement("div");
       dot.className = "dot" + (i <= index ? " filled" : "");
       progressEl.appendChild(dot);
     }
 
-    document.getElementById("questionText").textContent = QUESTIONS[index];
+    document.getElementById("questionText").textContent = qText;
 
     var optionsEl = document.getElementById("answerOptions");
     optionsEl.innerHTML = "";
-    SCALE.forEach(function(opt, i){
+    scale.forEach(function(opt, i){
       var btn = document.createElement("button");
       btn.className = "answer-btn";
       btn.style.animationDelay = (i * 70) + "ms";
       btn.textContent = opt.label;
       btn.addEventListener("click", function(){
         state.answers[index] = opt.value;
-        if (index + 1 < QUESTIONS.length){
+        if (items) state.backendAnswers[items[index].item_id] = opt.value;
+        if (index + 1 < count){
           renderQuestion(index + 1);
         } else {
           finishQuiz();
@@ -871,81 +1128,75 @@
   }
 
   function finishQuiz(){
-    state.score = state.answers.reduce(function(a,b){ return a + b; }, 0);
+    // Backend path: Python computes the score, tier, themes and recommended action.
+    if (backend.up && backend.questionnaire){
+      var answers = backend.questionnaire.items.map(function(it){
+        return { item_id: it.item_id, value: state.backendAnswers[it.item_id] };
+      });
+      apiFetch("/api/v1/assessments", { method: "POST", body: JSON.stringify({
+        questionnaire_version: backend.questionnaire.questionnaire_version, answers: answers
+      }) }).then(function(r){
+        backend.result = r;
+        state.score = r.total_score;
+        state.maxScore = r.max_score;
+        state.tier = TIER_MAP[r.tier] || "medium";
+        backend.showSupport = !!r.show_support_resources;
+        showTab("home");
+      }).catch(function(){ finishQuizLocally(); });
+      return;
+    }
+    finishQuizLocally();
+  }
+
+  function finishQuizLocally(){
+    backend.result = null;
+    state.score = state.answers.reduce(function(a,b){ return a + (b || 0); }, 0);
+    state.maxScore = QUESTIONS.length * SCALE_MAX;
     state.tier = computeTier(state.score);
-    renderPrescription();
-    showScreen("prescription");
+    showTab("home");
   }
 
   // ---------- Screen 3: Prescription ----------
   function renderPrescription(){
+    var maxScore = state.maxScore || (QUESTIONS.length * SCALE_MAX);
+    document.getElementById("scorePill").textContent = "Score: " + state.score + " / " + maxScore;
+
+    // Backend path: use the catalogue action Python selected (reframe + action + why).
+    if (backend.result && backend.result.recommended_action){
+      var a = backend.result.recommended_action;
+      document.getElementById("prescriptionTitle").textContent = a.title;
+      document.getElementById("reframeText").textContent = a.reframe;
+      document.getElementById("prescriptionText").textContent = a.action;
+      document.getElementById("whyText").textContent = a.why_it_works;
+      return;
+    }
+
     var p = PRESCRIPTIONS[state.tier];
-    document.getElementById("scorePill").textContent = "Score: " + state.score + " / " + (QUESTIONS.length * SCALE_MAX);
     document.getElementById("prescriptionTitle").textContent = p.title;
     document.getElementById("reframeText").textContent = p.reframe;
     document.getElementById("prescriptionText").textContent = p.text;
     document.getElementById("whyText").textContent = p.why;
   }
 
-  document.getElementById("continueToSyncBtn").addEventListener("click", function(){
-    renderHub();
-    showScreen("hub");
-  });
-
-  // ---------- Hub ----------
-  function renderHub(){
-    var chatDone = state.progress.chatVisited;
-    var mapDone = state.progress.mapVisited;
-    var syncDone = state.progress.syncDone;
-
-    document.getElementById("hubChatStatus").textContent = chatDone ? "Visited" : "Optional";
-    document.getElementById("hubChatCard").classList.toggle("done", chatDone);
-
-    document.getElementById("hubMapStatus").textContent = mapDone ? "Visited" : "Optional";
-    document.getElementById("hubMapCard").classList.toggle("done", mapDone);
-
-    document.getElementById("hubSyncStatus").textContent = syncDone ? "Completed" : "Required";
-    document.getElementById("hubSyncCard").classList.toggle("done", syncDone);
-
-    var finishBtn = document.getElementById("hubFinishBtn");
-    finishBtn.disabled = !syncDone;
-    finishBtn.textContent = syncDone ? "Finish & See Your Badge" : "Complete Sync Check to Finish";
-  }
-
-  document.getElementById("hubChatCard").addEventListener("click", function(){
-    state.progress.chatVisited = true;
-    renderTalkScreen();
-    showScreen("talk");
-  });
-
-  document.getElementById("hubMapCard").addEventListener("click", function(){
-    state.progress.mapVisited = true;
-    renderMapScreen();
-    showScreen("map");
-  });
-
-  document.getElementById("hubSyncCard").addEventListener("click", function(){
-    showScreen("sync");
-  });
-
-  document.getElementById("hubFinishBtn").addEventListener("click", function(){
-    renderCompleteScreen();
-    showScreen("complete");
-  });
-
-  function renderCompleteScreen(){
-    var emojiEl = document.getElementById("completeBadgeEmoji");
-    var labelEl = document.getElementById("completeBadgeLabel");
-    if (state.badge){
-      emojiEl.textContent = state.badge.emoji;
-      labelEl.textContent = state.badge.label;
+  // ---------- Home tab (main page / dashboard) ----------
+  function renderHome(){
+    renderPrescription();
+    var badgeLine = document.getElementById("homeBadgeLine");
+    var syncStatus = document.getElementById("homeSyncStatus");
+    if (state.progress.syncDone && state.badge){
+      badgeLine.style.display = "block";
+      badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+      if (syncStatus) syncStatus.style.display = "block";
     } else {
-      emojiEl.textContent = "🎉";
-      labelEl.textContent = "All Done";
+      badgeLine.style.display = "none";
+      if (syncStatus) syncStatus.style.display = "none";
     }
   }
 
-  document.getElementById("finishRestartBtn").addEventListener("click", resetApp);
+  // Dashboard quick-jump cards.
+  document.querySelectorAll(".dash-card[data-goto]").forEach(function(card){
+    card.addEventListener("click", function(){ showTab(card.getAttribute("data-goto")); });
+  });
 
   // ---------- Screen 4a: Talk it through ----------
   var chatLogEl = document.getElementById("chatLog");
@@ -990,7 +1241,7 @@
 
   function systemPromptForTier(){
     var p = PRESCRIPTIONS[state.tier] || PRESCRIPTIONS.medium;
-    return "You are a warm, upbeat conversation-practice companion at a live 'Connection Check' booth about youth loneliness and connection. " +
+    return "You are a warm, upbeat conversation-practice companion at a live 'Closer' booth about youth loneliness and connection. " +
       "The visitor just took a short self-assessment and got this suggested action: \"" + p.text + "\" " +
       "Help them rehearse doing that specific thing out loud - practice phone-call openers, draft a text message, or plan how to introduce themselves to a group, whichever fits what they ask. " +
       "IMPORTANT technique: the most effective thing you can do is gently notice and reframe negative social beliefs when they surface. " +
@@ -1002,7 +1253,7 @@
   function renderTalkScreen(){
     resetTalkScreen();
 
-    if (state.tier === "high"){
+    if (state.tier === "high" || backend.showSupport){
       talkHeading.textContent = "Before anything else";
       document.getElementById("highTierMessage").textContent =
         "What you're feeling might be more than everyday loneliness — and that's completely okay to say out loud. Please consider talking it through with someone you trust, or a counselor who can really help. You don't have to carry this alone.";
@@ -1013,7 +1264,8 @@
     talkHeading.textContent = "Let's practice it";
     chatArea.style.display = "block";
 
-    if (getGroqKey()){
+    // Priority: Python backend (safety-checked) → Groq key → scripted rehearsal tree.
+    if (backend.up || getGroqKey()){
       startAIChatUI();
     } else {
       startScriptedRehearsal();
@@ -1023,11 +1275,17 @@
   function startAIChatUI(){
     chatInputRow.style.display = "flex";
     speakToggleLabel.style.display = "flex";
-    addAssistantBubble("Hey! I heard you're planning to reach out to someone. Want to practice what you might say? Tap a suggestion below or just start typing.");
+    // Result-aware greeting: tie the practice to the specific action they were given.
+    var actionLine = "";
+    if (backend.result && backend.result.recommended_action){
+      actionLine = " Your suggested step was: “" + backend.result.recommended_action.action + "”. ";
+    }
+    addAssistantBubble("Hey — this is a safe place to rehearse." + actionLine +
+      "We can practise exactly what to say, or just talk it through. Tap a starter below, or type anything.");
     renderOptions([
-      { label: "Help me plan a phone call opener", onClick: function(){ sendUserMessage("Help me plan a phone call opener"); } },
-      { label: "Help me draft a text message", onClick: function(){ sendUserMessage("Help me draft a text message"); } },
-      { label: "Help me plan how to join a group", onClick: function(){ sendUserMessage("Help me plan how to join a group"); } },
+      { label: "Help me draft a message to someone", onClick: function(){ sendUserMessage("Help me draft a message to someone"); } },
+      { label: "Practise a phone-call opener", onClick: function(){ sendUserMessage("Help me practise a phone call opener"); } },
+      { label: "How do I join a group without it being awkward?", onClick: function(){ sendUserMessage("How do I introduce myself to a group without it being awkward?"); } },
       { label: "I just want to talk it through", onClick: function(){ sendUserMessage("I just want to talk it through"); } }
     ], false);
   }
@@ -1089,9 +1347,65 @@
   function sendUserMessage(text){
     if (!text || chatBusy) return;
     addUserBubble(text);
-    chatMessages.push({ role: "user", text: text });
     chatInput.value = "";
-    callGroq();
+    if (backend.up){
+      sendToBackend(text);
+    } else {
+      chatMessages.push({ role: "user", text: text });
+      callGroq();
+    }
+  }
+
+  // ---------- Backend chat (runs through the Python safety pipeline) ----------
+  function ensureConversation(){
+    if (backend.conversationId) return Promise.resolve(backend.conversationId);
+    return apiFetch("/api/v1/conversations", { method: "POST",
+      body: JSON.stringify({ purpose: "practice" }) })
+      .then(function(c){ backend.conversationId = c.conversation_id; return c.conversation_id; });
+  }
+
+  function sendToBackend(text){
+    chatBusy = true;
+    sendBtn.disabled = true;
+    showTyping(true);
+    ensureConversation().then(function(cid){
+      return apiFetch("/api/v1/conversations/" + cid + "/messages", { method: "POST",
+        body: JSON.stringify({ text: text }) });
+    }).then(function(turn){
+      showTyping(false);
+      addAssistantBubble(turn.response_text);
+      if (turn.follow_up_question) addAssistantBubble(turn.follow_up_question);
+      if (turn.escalated && turn.crisis_resources && turn.crisis_resources.length){
+        showCrisisResources(turn.crisis_resources);
+      }
+    }).catch(function(){
+      showTyping(false);
+      // Fall back to Groq (if configured) or the scripted tree — never a dead end.
+      if (getGroqKey()){ chatMessages.push({ role: "user", text: text }); callGroq(); }
+      else { switchToScriptedMidChat(); }
+    }).finally(function(){
+      chatBusy = false;
+      sendBtn.disabled = false;
+    });
+  }
+
+  function showCrisisResources(list){
+    var wrap = document.createElement("div");
+    wrap.className = "bubble assistant";
+    var html = "<strong>Support you can reach right now:</strong><br>";
+    list.forEach(function(r){
+      html += "• " + escapeHtml(r.name) + " — " + escapeHtml(r.contact) +
+        " (" + escapeHtml(r.hours) + ")<br>";
+    });
+    wrap.innerHTML = html;
+    chatLogEl.appendChild(wrap);
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
 
   function callGroq(){
@@ -1274,17 +1588,15 @@
   continueFromTalkBtn.addEventListener("click", function(){
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     if (recognition && recognizing) { try { recognition.stop(); } catch(e){} }
-    renderHub();
-    showScreen("hub");
+    showTab("home");
   });
 
-  // ---------- Screen 4b: Find Your People (map) ----------
+  // ---------- People tab: Groups (map) ----------
   var mapPreStart = document.getElementById("mapPreStart");
   var mapContent = document.getElementById("mapContent");
   var mapFrame = document.getElementById("mapFrame");
   var placesListEl = document.getElementById("placesList");
   var shareLocationBtn = document.getElementById("shareLocationBtn");
-  var backFromMapBtn = document.getElementById("backFromMapBtn");
 
   document.getElementById("helplineDisplayMap").textContent = HELPLINE_TEXT;
 
@@ -1373,14 +1685,50 @@
       "&layer=mapnik&marker=" + lat + "," + lon;
 
     placesListEl.innerHTML = '<div class="places-empty">Looking for nearby clubs and communities&hellip;</div>';
-    fetchNearbyPlaces(lat, lon);
+    // Backend path: verified, safety-filtered, age-appropriate listings from Python.
+    // If it returns nothing (e.g. outside seeded coverage) fall back to live OpenStreetMap.
+    if (backend.up){
+      fetchCommunitiesFromBackend(lat, lon);
+    } else {
+      fetchNearbyPlaces(lat, lon);
+    }
+  }
+
+  function fetchCommunitiesFromBackend(lat, lon){
+    apiFetch("/api/v1/communities/search", { method: "POST",
+      body: JSON.stringify({ latitude: lat, longitude: lon, radius_km: 25 }) })
+      .then(function(list){
+        if (!list || !list.length){ fetchNearbyPlaces(lat, lon); return; }
+        placesListEl.innerHTML = "";
+        list.forEach(function(e, i){
+          var row = document.createElement("div");
+          row.className = "place-item";
+          row.style.animationDelay = (i * 50) + "ms";
+          var nameEl = document.createElement("span");
+          nameEl.className = "place-name";
+          nameEl.textContent = e.name + (e.schedule ? " · " + e.schedule : "");
+          var distEl = document.createElement("span");
+          distEl.className = "place-dist";
+          distEl.textContent = e.distance_km.toFixed(1) + " km";
+          row.appendChild(nameEl);
+          row.appendChild(distEl);
+          placesListEl.appendChild(row);
+        });
+      })
+      .catch(function(){ fetchNearbyPlaces(lat, lon); });
+  }
+
+  function mapMessage(html){
+    mapPreStart.style.display = "none";
+    mapContent.style.display = "block";
+    placesListEl.innerHTML = '<div class="places-empty">' + html + '</div>';
   }
 
   shareLocationBtn.addEventListener("click", function(){
-    if (!navigator.geolocation){
-      mapPreStart.style.display = "none";
-      mapContent.style.display = "block";
-      placesListEl.innerHTML = '<div class="places-empty">Location isn&rsquo;t available in this browser. Try searching &ldquo;clubs near me&rdquo; instead.</div>';
+    if (!navigator.geolocation || insecureContext()){
+      mapMessage(insecureContext()
+        ? 'Finding places near you needs a secure connection. Open this page over <strong>https://</strong> (see the README for local-network setup), or search &ldquo;clubs near me&rdquo;.'
+        : 'Location isn&rsquo;t available in this browser. Try searching &ldquo;clubs near me&rdquo; instead.');
       return;
     }
     shareLocationBtn.disabled = true;
@@ -1394,18 +1742,288 @@
       function(){
         shareLocationBtn.disabled = false;
         shareLocationBtn.textContent = "Share My Location";
-        mapPreStart.style.display = "none";
-        mapContent.style.display = "block";
-        placesListEl.innerHTML = '<div class="places-empty">Location access was declined. Try searching &ldquo;clubs near me&rdquo; instead.</div>';
+        mapMessage('Location access was declined. Try searching &ldquo;clubs near me&rdquo; instead.');
       },
       { timeout: 8000, maximumAge: 60000 }
     );
   });
 
-  backFromMapBtn.addEventListener("click", function(){
-    renderHub();
-    showScreen("hub");
+  // ---------- People tab: sub-tabs + peer map (opt-in, approximate, 18+) ----------
+  var peer = {
+    joined: false, handle: null, approxLat: null, approxLon: null,
+    pollTimer: null, nearby: [], matches: [], activeMatch: null,
+    chatTimer: null, lastMsgCount: -1
+  };
+
+  function renderPeopleTab(){
+    setPeopleSub(peer.joined ? "peers" : "groups");
+  }
+
+  function setPeopleSub(which){
+    document.querySelectorAll("#peopleSubTabs .sub-tab").forEach(function(t){
+      t.classList.toggle("active", t.getAttribute("data-sub") === which);
+    });
+    document.getElementById("peopleGroups").style.display = which === "groups" ? "block" : "none";
+    document.getElementById("peoplePeers").style.display = which === "peers" ? "block" : "none";
+    if (which === "peers"){
+      document.getElementById("peerGate").style.display = peer.joined ? "none" : "block";
+      document.getElementById("peerLive").style.display = peer.joined ? "block" : "none";
+      if (peer.joined) refreshPeers();
+    }
+  }
+
+  document.querySelectorAll("#peopleSubTabs .sub-tab").forEach(function(t){
+    t.addEventListener("click", function(){ setPeopleSub(t.getAttribute("data-sub")); });
   });
+
+  var peerGateError = document.getElementById("peerGateError");
+  function showPeerError(msg){ peerGateError.textContent = msg; peerGateError.style.display = "block"; }
+
+  document.getElementById("peerJoinBtn").addEventListener("click", function(){
+    peerGateError.style.display = "none";
+    if (!backend.up){ showPeerError("This feature needs the app's backend, which isn't reachable right now."); return; }
+    var handle = document.getElementById("peerHandle").value.trim();
+    var interests = document.getElementById("peerInterests").value.split(",")
+      .map(function(s){ return s.trim(); }).filter(Boolean);
+    if (!handle){ showPeerError("Pick a nickname first."); return; }
+    if (!document.getElementById("peerConsent").checked){
+      showPeerError("Please agree to share your approximate area to join."); return;
+    }
+    if (!navigator.geolocation || insecureContext()){
+      showPeerError(insecureContext()
+        ? "The people map needs a secure connection. Open this page over https:// (see the README)."
+        : "Location isn't available in this browser.");
+      return;
+    }
+    var joinBtn = document.getElementById("peerJoinBtn");
+    joinBtn.disabled = true;
+    navigator.geolocation.getCurrentPosition(function(pos){
+      apiFetch("/api/v1/consents", { method: "POST",
+        body: JSON.stringify({ consent_type: "location", granted: true }) })
+        .then(function(){
+          return apiFetch("/api/v1/peers/presence", { method: "POST", body: JSON.stringify({
+            handle: handle, interests: interests,
+            comfort_level: (state.tier === "high" ? "low" : "moderate"),
+            latitude: pos.coords.latitude, longitude: pos.coords.longitude
+          }) });
+        })
+        .then(function(p){
+          peer.joined = true; peer.handle = handle;
+          peer.approxLat = p.approx_lat; peer.approxLon = p.approx_lon;
+          joinBtn.disabled = false;
+          setPeopleSub("peers");
+          startPeerPolling();
+        })
+        .catch(function(err){
+          joinBtn.disabled = false;
+          showPeerError(("" + err).indexOf("403") >= 0
+            ? "The people map is adults only — try Groups near you instead."
+            : "Couldn't join right now — please try again.");
+        });
+    }, function(){
+      joinBtn.disabled = false;
+      showPeerError("Location access was declined — it's needed to place you on the map.");
+    }, { timeout: 8000 });
+  });
+
+  document.getElementById("peerLeaveBtn").addEventListener("click", peerLeave);
+
+  function peerLeave(){
+    if (peer.pollTimer){ clearInterval(peer.pollTimer); peer.pollTimer = null; }
+    if (peer.chatTimer){ clearInterval(peer.chatTimer); peer.chatTimer = null; }
+    if (peer.joined && backend.up){ apiFetch("/api/v1/peers/presence", { method: "DELETE" }).catch(function(){}); }
+    peer.joined = false; peer.nearby = []; peer.matches = []; peer.activeMatch = null;
+    var live = document.getElementById("peerLive"); if (live) live.style.display = "none";
+    var gate = document.getElementById("peerGate"); if (gate) gate.style.display = "block";
+    closePeerChat();
+  }
+
+  function startPeerPolling(){
+    if (peer.pollTimer) clearInterval(peer.pollTimer);
+    refreshPeers();
+    peer.pollTimer = setInterval(refreshPeers, 4000);
+  }
+
+  function refreshPeers(){
+    if (!peer.joined) return;
+    apiFetch("/api/v1/peers/nearby?radius_km=10").then(function(list){
+      peer.nearby = list || []; drawRadar(); renderPeerList();
+    }).catch(function(){});
+    apiFetch("/api/v1/peers/waves").then(function(w){ renderWavesInbox(w || []); }).catch(function(){});
+    apiFetch("/api/v1/peers/matches").then(function(m){ peer.matches = m || []; renderPeerList(); }).catch(function(){});
+  }
+
+  function matchFor(handle){
+    return peer.matches.filter(function(m){ return m.peer_handle === handle; })[0];
+  }
+
+  // ---- Radar: an approximate relative map (fuzzy blobs, never exact pins) ----
+  var radar = document.getElementById("radar");
+  var radarCtx = radar ? radar.getContext("2d") : null;
+  var radarHit = [];
+
+  function drawRadar(){
+    if (!radarCtx) return;
+    var W = radar.width, H = radar.height, cx = W / 2, cy = H / 2;
+    var css = getComputedStyle(document.documentElement);
+    var line = (css.getPropertyValue("--line") || "#2A2C32").trim();
+    var primary = (css.getPropertyValue("--primary") || "#D97757").trim();
+    var muted = (css.getPropertyValue("--muted") || "#8B8D93").trim();
+    var text = (css.getPropertyValue("--text") || "#EDEDEF").trim();
+    var maxKm = 10, rMax = Math.min(cx, cy) - 14;
+    radarCtx.clearRect(0, 0, W, H);
+    [2, 5, 10].forEach(function(km){
+      radarCtx.beginPath(); radarCtx.arc(cx, cy, rMax * km / maxKm, 0, Math.PI * 2);
+      radarCtx.strokeStyle = line; radarCtx.lineWidth = 1; radarCtx.stroke();
+      radarCtx.fillStyle = muted; radarCtx.font = "11px -apple-system, sans-serif";
+      radarCtx.fillText(km + " km", cx + 4, cy - rMax * km / maxKm + 13);
+    });
+    radarCtx.beginPath(); radarCtx.arc(cx, cy, 7, 0, Math.PI * 2); radarCtx.fillStyle = primary; radarCtx.fill();
+    radarCtx.fillStyle = muted; radarCtx.font = "12px -apple-system, sans-serif"; radarCtx.fillText("you", cx + 11, cy + 4);
+
+    radarHit = [];
+    peer.nearby.forEach(function(p){
+      var ang = Math.atan2(p.approx_lat - peer.approxLat, p.approx_lon - peer.approxLon);
+      var r = rMax * Math.min(p.distance_km, maxKm) / maxKm;
+      if (p.distance_km < 0.4) r = rMax * 0.12;
+      var px = cx + r * Math.cos(ang), py = cy - r * Math.sin(ang);
+      var grad = radarCtx.createRadialGradient(px, py, 2, px, py, 18);
+      grad.addColorStop(0, "rgba(217,119,87,0.5)"); grad.addColorStop(1, "rgba(217,119,87,0)");
+      radarCtx.fillStyle = grad; radarCtx.beginPath(); radarCtx.arc(px, py, 18, 0, Math.PI * 2); radarCtx.fill();
+      radarCtx.beginPath(); radarCtx.arc(px, py, 5, 0, Math.PI * 2); radarCtx.fillStyle = primary; radarCtx.fill();
+      radarCtx.fillStyle = text; radarCtx.font = "12px -apple-system, sans-serif"; radarCtx.fillText(p.handle, px + 9, py + 4);
+      radarHit.push({ x: px, y: py, r: 20, peer: p });
+    });
+  }
+
+  if (radar){
+    radar.addEventListener("click", function(e){
+      var rect = radar.getBoundingClientRect();
+      var sx = (e.clientX - rect.left) * (radar.width / rect.width);
+      var sy = (e.clientY - rect.top) * (radar.height / rect.height);
+      for (var i = 0; i < radarHit.length; i++){
+        var h = radarHit[i];
+        if ((sx - h.x) * (sx - h.x) + (sy - h.y) * (sy - h.y) <= h.r * h.r){ onPeerTap(h.peer); return; }
+      }
+    });
+  }
+
+  function renderPeerList(){
+    var el = document.getElementById("peerList");
+    el.innerHTML = "";
+    if (!peer.nearby.length){
+      el.innerHTML = '<div class="places-empty">No one nearby right now. Presence is anonymous and opt-in — check back in a bit.</div>';
+      return;
+    }
+    peer.nearby.forEach(function(p){
+      var m = matchFor(p.handle);
+      var row = document.createElement("div"); row.className = "peer-item";
+      var left = document.createElement("div");
+      var shared = (p.shared_interests && p.shared_interests.length)
+        ? " · shared: " + p.shared_interests.join(", ") : "";
+      left.innerHTML = '<div class="pi-handle">' + escapeHtml(p.handle) +
+        (p.shared_interests.length ? ' <span class="peer-badge">' + p.shared_interests.length + ' shared</span>' : '') +
+        '</div><div class="pi-meta">' + escapeHtml(p.band) + escapeHtml(shared) + '</div>';
+      var btn = document.createElement("button"); btn.className = "btn btn-primary btn-small";
+      if (m){ btn.textContent = "Chat"; btn.addEventListener("click", function(){ openPeerChat(m.match_id, p.handle); }); }
+      else { btn.textContent = "👋 Wave"; btn.addEventListener("click", function(){ sendWave(p, btn); }); }
+      row.appendChild(left); row.appendChild(btn); el.appendChild(row);
+    });
+  }
+
+  function onPeerTap(p){
+    var m = matchFor(p.handle);
+    if (m) openPeerChat(m.match_id, p.handle); else sendWave(p, null);
+  }
+
+  function sendWave(p, btn){
+    if (btn){ btn.disabled = true; btn.textContent = "Waved ✓"; }
+    apiFetch("/api/v1/peers/" + p.peer_id + "/wave", { method: "POST" }).catch(function(){
+      if (btn){ btn.disabled = false; btn.textContent = "👋 Wave"; }
+    });
+  }
+
+  function renderWavesInbox(waves){
+    var el = document.getElementById("wavesInbox");
+    el.innerHTML = "";
+    waves.forEach(function(w){
+      var card = document.createElement("div"); card.className = "wave-card";
+      var label = document.createElement("div");
+      label.innerHTML = '👋 <strong>' + escapeHtml(w.from_handle) + '</strong> waved at you';
+      var actions = document.createElement("div"); actions.className = "wave-actions";
+      var acc = document.createElement("button"); acc.className = "btn btn-primary btn-small"; acc.textContent = "Accept";
+      acc.addEventListener("click", function(){
+        apiFetch("/api/v1/peers/waves/" + w.wave_id + "/accept", { method: "POST" })
+          .then(function(m){ refreshPeers(); openPeerChat(m.match_id, w.from_handle); }).catch(function(){});
+      });
+      var dec = document.createElement("button"); dec.className = "btn btn-outline btn-small"; dec.textContent = "Decline";
+      dec.addEventListener("click", function(){
+        apiFetch("/api/v1/peers/waves/" + w.wave_id + "/decline", { method: "POST" }).then(refreshPeers).catch(function(){});
+      });
+      actions.appendChild(acc); actions.appendChild(dec);
+      card.appendChild(label); card.appendChild(actions); el.appendChild(card);
+    });
+  }
+
+  // ---- Peer chat overlay (mutual match only; safety-checked server-side) ----
+  var peerChatEl = document.getElementById("peerChat");
+  var peerChatLog = document.getElementById("peerChatLog");
+  var peerChatInput = document.getElementById("peerChatInput");
+
+  function openPeerChat(matchId, handle){
+    peer.activeMatch = matchId; peer.lastMsgCount = -1;
+    document.getElementById("peerChatTitle").textContent = "Chat with " + handle;
+    peerChatEl.classList.add("open");
+    pollPeerMessages();
+    if (peer.chatTimer) clearInterval(peer.chatTimer);
+    peer.chatTimer = setInterval(pollPeerMessages, 3000);
+  }
+  function closePeerChat(){
+    peerChatEl.classList.remove("open");
+    if (peer.chatTimer){ clearInterval(peer.chatTimer); peer.chatTimer = null; }
+    peer.activeMatch = null;
+  }
+  document.getElementById("peerChatClose").addEventListener("click", closePeerChat);
+
+  function pollPeerMessages(){
+    if (!peer.activeMatch) return;
+    apiFetch("/api/v1/peers/matches/" + peer.activeMatch + "/messages").then(function(msgs){
+      if (msgs.length === peer.lastMsgCount) return;
+      peer.lastMsgCount = msgs.length;
+      peerChatLog.innerHTML = "";
+      msgs.forEach(function(m){
+        var b = document.createElement("div");
+        b.className = "bubble " + (m.from_me ? "user" : "assistant");
+        b.textContent = m.text;
+        peerChatLog.appendChild(b);
+      });
+      peerChatLog.scrollTop = peerChatLog.scrollHeight;
+    }).catch(function(){});
+  }
+
+  function sendPeerMessage(){
+    var text = peerChatInput.value.trim();
+    if (!text || !peer.activeMatch) return;
+    peerChatInput.value = "";
+    apiFetch("/api/v1/peers/matches/" + peer.activeMatch + "/messages", { method: "POST",
+      body: JSON.stringify({ text: text }) })
+      .then(function(res){
+        if (res.blocked){
+          var n = document.createElement("div"); n.className = "notice-box";
+          n.textContent = res.notice || "That message wasn't sent.";
+          peerChatLog.appendChild(n);
+          if (res.crisis_resources){
+            var wrap = document.createElement("div"); wrap.className = "notice-box";
+            var html = "<strong>Please reach out:</strong><br>";
+            res.crisis_resources.forEach(function(r){ html += "• " + escapeHtml(r.name) + " — " + escapeHtml(r.contact) + "<br>"; });
+            wrap.innerHTML = html; peerChatLog.appendChild(wrap);
+          }
+          peerChatLog.scrollTop = peerChatLog.scrollHeight;
+        } else { pollPeerMessages(); }
+      }).catch(function(){});
+  }
+  document.getElementById("peerChatSend").addEventListener("click", sendPeerMessage);
+  peerChatInput.addEventListener("keydown", function(e){ if (e.key === "Enter") sendPeerMessage(); });
 
   // ---------- Screen 5: Sync Score ----------
   var video = document.getElementById("video");
@@ -1413,9 +2031,12 @@
   var overlayCtx = overlay.getContext("2d");
 
   var enableCameraBtn = document.getElementById("enableCameraBtn");
+  var syncConsentCheck = document.getElementById("syncConsentCheck");
   var syncPreStart = document.getElementById("syncPreStart");
   var syncRunning = document.getElementById("syncRunning");
   var syncResult = document.getElementById("syncResult");
+  var recIndicator = document.getElementById("recIndicator");
+  var stopCamBtn = document.getElementById("stopCamBtn");
   var statusText = document.getElementById("statusText");
   var syncNumberEl = document.getElementById("syncNumber");
   var syncModeLabelEl = document.getElementById("syncModeLabel");
@@ -1423,11 +2044,15 @@
   var timerTextEl = document.getElementById("timerText");
   var finalNumberEl = document.getElementById("finalNumber");
   var resultModeLabelEl = document.getElementById("resultModeLabel");
-  var finalMessageEl = document.getElementById("finalMessage");
+  var observationListEl = document.getElementById("observationList");
   var tryAgainBtn = document.getElementById("tryAgainBtn");
   var soloOverrideBtn = document.getElementById("soloOverrideBtn");
-  var badgePersonA = document.getElementById("badgePersonA");
-  var badgePersonB = document.getElementById("badgePersonB");
+  var mFaceEl = document.getElementById("mFace");
+  var mFaceDot = document.getElementById("mFaceDot");
+  var mHandsEl = document.getElementById("mHands");
+  var mHandsDot = document.getElementById("mHandsDot");
+  var mMoveEl = document.getElementById("mMove");
+  var mPeopleEl = document.getElementById("mPeople");
   var videoWrapEl = document.querySelector(".video-wrap");
 
   function animateCountUp(el, target, duration){
@@ -1456,14 +2081,55 @@
   var phase = "idle"; // idle | connecting | gating | countdown | running | done
   var twoPersonStreakStart = null;
   var soloOverrideTimeout = null;
+  var webcamConsentGiven = false; // set only after the user ticks consent and taps Enable
 
   // Rolling movement history: array of {t, mag} per tracked person slot (0 = left/only, 1 = right)
   var history = [[], []];
   var confidenceHistory = [[], []]; // per-frame keypoint confidence for each slot
   var lastPositions = [null, null];
+  var lastFeatures = [null, null];  // per-slot {face, hands} from the previous frame
+
+  function resetMetrics(){
+    if (!mFaceEl) return;
+    mFaceEl.innerHTML = "&mdash;"; mHandsEl.innerHTML = "&mdash;";
+    mMoveEl.innerHTML = "&mdash;"; mPeopleEl.textContent = "0";
+    mFaceDot.classList.remove("on"); mHandsDot.classList.remove("on");
+  }
+
+  // Live proof-of-detection: shows the user the camera is actually seeing their face,
+  // hands, and movement — updated every animation frame.
+  function updateDetectionMetrics(feat, people){
+    if (!mFaceEl) return;
+    if (feat){
+      mFaceEl.textContent = Math.round(Math.min(1, feat.faceConf) * 100) + "%";
+      mFaceDot.classList.add("on");
+      mHandsEl.textContent = feat.hands.length
+        ? feat.hands.length + (feat.hands.length === 1 ? " hand" : " hands") : "none";
+      mHandsDot.classList.toggle("on", feat.hands.length > 0);
+    } else {
+      mFaceEl.textContent = "searching…";
+      mFaceDot.classList.remove("on");
+      mHandsEl.innerHTML = "&mdash;";
+      mHandsDot.classList.remove("on");
+    }
+    mPeopleEl.textContent = String(people);
+
+    var recent = history[0].slice(-8);
+    var m = recent.length ? recent.reduce(function(a, h){ return a + h.mag; }, 0) / recent.length : 0;
+    var level = Math.max(0, Math.min(6, Math.round(m / 2.5)));
+    mMoveEl.textContent = "█".repeat(level) + "░".repeat(6 - level);
+  }
   var demoStartTime = null;
   var demoEndTime = null;
   var finished = false;
+
+  // Per-run detection-quality samples (mean keypoint confidence of the primary person),
+  // used to give honest "we couldn't see clearly" feedback instead of a fabricated score.
+  var trackingConfSamples = [];
+
+  function showRecIndicator(on){
+    if (recIndicator) recIndicator.style.display = on ? "flex" : "none";
+  }
 
   function resetSyncUI(){
     syncPreStart.style.display = "block";
@@ -1474,12 +2140,45 @@
     barFillEl.style.width = "0%";
     timerTextEl.textContent = "Waiting to start…";
     soloOverrideBtn.style.display = "none";
-    badgePersonA.classList.remove("on");
-    badgePersonB.classList.remove("on");
+    showRecIndicator(false);
+    // Consent must be re-affirmed each time the camera is enabled.
+    if (syncConsentCheck) syncConsentCheck.checked = false;
+    if (enableCameraBtn) enableCameraBtn.disabled = true;
+    resetMetrics();
     if (videoWrapEl) videoWrapEl.classList.remove("tracking");
     history = [[], []];
     confidenceHistory = [[], []];
+    trackingConfSamples = [];
     lastPositions = [null, null];
+    lastFeatures = [null, null];
+    finished = false;
+    phase = "idle";
+    twoPersonStreakStart = null;
+    webcamConsentGiven = false;
+    if (soloOverrideTimeout){ clearTimeout(soloOverrideTimeout); soloOverrideTimeout = null; }
+  }
+
+  // Clears the run buffers and switches to the running view WITHOUT touching consent —
+  // used by both "Enable" (fresh consent) and "Try again" (consent already given this visit).
+  function prepareRun(){
+    syncPreStart.style.display = "none";
+    syncResult.style.display = "none";
+    syncRunning.style.display = "block";
+    statusText.textContent = "Getting ready…";
+    syncNumberEl.textContent = "0%";
+    barFillEl.style.width = "0%";
+    timerTextEl.textContent = "Waiting to start…";
+    soloOverrideBtn.style.display = "none";
+    if (stopCamBtn) stopCamBtn.style.display = "";  // restore (manual fallback hides it)
+    if (video) video.style.display = "";
+    showRecIndicator(false);
+    resetMetrics();
+    if (videoWrapEl) videoWrapEl.classList.remove("tracking");
+    history = [[], []];
+    confidenceHistory = [[], []];
+    trackingConfSamples = [];
+    lastPositions = [null, null];
+    lastFeatures = [null, null];
     finished = false;
     phase = "idle";
     twoPersonStreakStart = null;
@@ -1499,22 +2198,47 @@
       mediaStream.getTracks().forEach(function(t){ t.stop(); });
       mediaStream = null;
     }
+    showRecIndicator(false);
     if (fullReset) resetSyncUI();
   }
 
+  // Record the webcam consent server-side BEFORE any camera use (idempotent, non-blocking).
+  // The backend requires this before it will open a Sync Check session.
+  function recordCameraConsent(){
+    if (!backend.up) return;
+    apiFetch("/api/v1/consents", { method: "POST",
+      body: JSON.stringify({ consent_type: "camera", granted: true }) }).catch(function(){});
+  }
+
+  // The Enable button unlocks only once the explicit webcam-consent box is ticked.
+  if (syncConsentCheck){
+    syncConsentCheck.addEventListener("change", function(){
+      enableCameraBtn.disabled = !syncConsentCheck.checked;
+    });
+  }
+
   enableCameraBtn.addEventListener("click", function(){
+    if (!syncConsentCheck || !syncConsentCheck.checked) return;
+    webcamConsentGiven = true;
+    recordCameraConsent();
     startSyncDemo();
   });
 
   tryAgainBtn.addEventListener("click", function(){
-    stopSyncDemo(true);
+    // Consent already given for this visit; stop the old stream and re-run.
+    if (!webcamConsentGiven){ stopSyncDemo(true); return; }
+    stopSyncDemo(false);
     startSyncDemo();
+  });
+
+  stopCamBtn.addEventListener("click", function(){
+    // Explicit, one-tap camera stop → full cleanup, back to the consent screen.
+    stopSyncDemo(true);
   });
 
   document.getElementById("backFromSyncBtn").addEventListener("click", function(){
     stopSyncDemo(true);
-    renderHub();
-    showScreen("hub");
+    showTab("home");
   });
 
   soloOverrideBtn.addEventListener("click", function(){
@@ -1522,30 +2246,54 @@
   });
 
   function startSyncDemo(){
-    resetSyncUI();
-    syncPreStart.style.display = "none";
-    syncRunning.style.display = "block";
+    // Hard gate: never open the webcam without explicit consent recorded this visit.
+    if (!webcamConsentGiven) return;
+    prepareRun();
     phase = "connecting";
     statusText.textContent = "Requesting camera access…";
+
+    // Camera needs a secure context: https, or localhost. Over a plain-http LAN address
+    // (e.g. http://192.168.x.x) the browser hides navigator.mediaDevices entirely.
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      statusText.textContent = insecureContext()
+        ? "The camera needs a secure connection. Open this page over https:// (see the README for local-network setup)."
+        : "No camera is available on this device. Showing a sample readout instead.";
+      beginManualFallback();
+      return;
+    }
 
     navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
       .then(function(stream){
         mediaStream = stream;
         video.srcObject = stream;
+        showRecIndicator(true); // camera is live → show the recording-status indicator
         return video.play();
       })
       .then(function(){
         statusText.textContent = "Loading pose model…";
-        initBodyPoseIfNeeded(function(){
+        // Wait for real video dimensions before sizing the overlay canvas.
+        function ready(){
           overlay.width = video.videoWidth || 640;
           overlay.height = video.videoHeight || 480;
-          beginGating();
-        });
+          initBodyPoseIfNeeded(beginGating);
+        }
+        if (video.videoWidth) ready();
+        else video.addEventListener("loadedmetadata", ready, { once: true });
       })
       .catch(function(err){
-        statusText.textContent = "Camera access was blocked or unavailable. Falling back to a manual demo.";
+        var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+        statusText.textContent = denied
+          ? "Camera permission was blocked. Allow camera access and tap Try Again."
+          : "Camera unavailable — showing a sample readout instead.";
         beginManualFallback();
       });
+  }
+
+  function insecureContext(){
+    // True when the page can't use camera/location: not https and not localhost.
+    if (window.isSecureContext) return false;
+    var h = location.hostname;
+    return !(h === "localhost" || h === "127.0.0.1" || h === "::1");
   }
 
   function initBodyPoseIfNeeded(cb){
@@ -1564,8 +2312,8 @@
     phase = "gating";
     detecting = true;
     twoPersonStreakStart = null;
-    statusText.textContent = "Two people, please stand where the camera can see you both.";
-    timerTextEl.textContent = "Waiting for two people…";
+    statusText.textContent = "Move around a little — or tap “Just me” to start solo.";
+    timerTextEl.textContent = "Two people in frame starts a sync score automatically.";
 
     try {
       bodyPose.detectStart(video, function(results){
@@ -1575,9 +2323,8 @@
       // fall back to relying on lastPoses staying empty; drawLoop still runs safely.
     }
 
-    soloOverrideTimeout = setTimeout(function(){
-      if (phase === "gating") soloOverrideBtn.style.display = "inline-block";
-    }, SOLO_OVERRIDE_DELAY_MS);
+    // Solo-first: the option is available immediately, not after a long wait.
+    soloOverrideBtn.style.display = "inline-block";
 
     drawLoop();
   }
@@ -1626,18 +2373,37 @@
     return { x: (kp1.x + kp2.x) / 2, y: (kp1.y + kp2.y) / 2, confidence: Math.min(c1, c2) };
   }
 
-  function trackedPointForPose(pose){
+  function kpConf(kp){
+    if (!kp) return 0;
+    return kp.confidence !== undefined ? kp.confidence : (kp.score || 0);
+  }
+
+  // We deliberately track only the FACE (eyes/nose) and GESTURES (wrists/hands),
+  // never the whole body — the exercise is about facial presence and hand gestures.
+  function faceAndGestures(pose){
     var kps = keypointsFor(pose);
     if (!kps) return null;
-    var nose = kps["nose"];
-    var lsh = kps["left_shoulder"];
-    var rsh = kps["right_shoulder"];
-    var shoulderMid = midpoint(lsh, rsh);
-    if (shoulderMid && shoulderMid.confidence > 0.25) return shoulderMid;
-    if (nose && (nose.confidence !== undefined ? nose.confidence : nose.score || 0) > 0.25){
-      return { x: nose.x, y: nose.y, confidence: nose.confidence !== undefined ? nose.confidence : nose.score };
+    var leye = kps["left_eye"], reye = kps["right_eye"], nose = kps["nose"];
+    var faceConf = Math.max(kpConf(leye), kpConf(reye), kpConf(nose));
+    var face = null;
+    if (kpConf(leye) > 0.2 && kpConf(reye) > 0.2){
+      face = { x: (leye.x + reye.x) / 2, y: (leye.y + reye.y) / 2 };
+    } else if (kpConf(nose) > 0.2){
+      face = { x: nose.x, y: nose.y };
     }
-    return null;
+    if (!face) return null;
+    var hands = [];
+    var lw = kps["left_wrist"], rw = kps["right_wrist"];
+    if (kpConf(lw) > 0.15) hands.push({ x: lw.x, y: lw.y });
+    if (kpConf(rw) > 0.15) hands.push({ x: rw.x, y: rw.y });
+    return { face: face, hands: hands, faceConf: faceConf };
+  }
+
+  // Kept for slot-sorting/gating: the tracked point is the face centre.
+  function trackedPointForPose(pose){
+    var f = faceAndGestures(pose);
+    if (!f) return null;
+    return { x: f.face.x, y: f.face.y, confidence: f.faceConf };
   }
 
   function drawLoop(){
@@ -1656,33 +2422,57 @@
 
     var now = Date.now();
     var slotsSeen = 0;
+    var primaryFeat = null;
     for (var slot = 0; slot < 2; slot++){
       var pose = poses[slot];
-      var pt = pose ? trackedPointForPose(pose) : null;
+      var feat = pose ? faceAndGestures(pose) : null;
 
-      if (pt){
+      if (feat){
         slotsSeen++;
+        if (slot === 0) primaryFeat = feat;
+        var color = slot === 0 ? "rgba(217,119,87,0.95)" : "rgba(79,166,149,0.95)";
+
+        // Draw the face marker.
         overlayCtx.beginPath();
-        overlayCtx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-        overlayCtx.fillStyle = slot === 0 ? "rgba(217,119,87,0.9)" : "rgba(79,166,149,0.9)";
+        overlayCtx.arc(feat.face.x, feat.face.y, 11, 0, Math.PI * 2);
+        overlayCtx.fillStyle = color;
         overlayCtx.fill();
+        // Draw hand/gesture markers (hollow rings).
+        feat.hands.forEach(function(h){
+          overlayCtx.beginPath();
+          overlayCtx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+          overlayCtx.strokeStyle = color;
+          overlayCtx.lineWidth = 3;
+          overlayCtx.stroke();
+        });
 
-        confidenceHistory[slot].push(pt.confidence);
+        confidenceHistory[slot].push(feat.faceConf);
 
-        if (lastPositions[slot]){
-          var dx = pt.x - lastPositions[slot].x;
-          var dy = pt.y - lastPositions[slot].y;
-          var mag = Math.sqrt(dx * dx + dy * dy);
+        // Movement signal = face motion + hand-gesture motion (no torso/legs).
+        var prev = lastFeatures[slot];
+        if (prev){
+          var fdx = feat.face.x - prev.face.x, fdy = feat.face.y - prev.face.y;
+          var mag = Math.sqrt(fdx * fdx + fdy * fdy);
+          var nHands = Math.min(feat.hands.length, prev.hands.length);
+          for (var hi = 0; hi < nHands; hi++){
+            var hdx = feat.hands[hi].x - prev.hands[hi].x;
+            var hdy = feat.hands[hi].y - prev.hands[hi].y;
+            mag += Math.sqrt(hdx * hdx + hdy * hdy) * 0.7; // gestures weighted a touch lower
+          }
           history[slot].push({ t: now, mag: mag });
         }
-        lastPositions[slot] = pt;
+        lastFeatures[slot] = feat;
       } else {
         confidenceHistory[slot].push(0);
+        lastFeatures[slot] = null;
       }
     }
 
-    badgePersonA.classList.toggle("on", !!trackedPointForPose(poses[0]));
-    badgePersonB.classList.toggle("on", !!trackedPointForPose(poses[1]));
+    updateDetectionMetrics(primaryFeat, slotsSeen);
+
+    // Sample the primary person's detection confidence during the scored window, so the
+    // result can honestly say "hard to detect" instead of inventing a number.
+    if (phase === "running") trackingConfSamples.push(primaryFeat ? primaryFeat.faceConf : 0);
 
     // trim confidence history so it doesn't grow unbounded
     if (confidenceHistory[0].length > 400) confidenceHistory[0].shift();
@@ -1775,14 +2565,19 @@
     timerTextEl.textContent = remaining + "s remaining";
 
     var result = computeLiveScore();
-    syncModeLabelEl.textContent = result.mode === "sync" ? "Sync Score" : "Engagement Energy";
+    syncModeLabelEl.textContent = result.mode === "sync" ? "Movement sync" : "Movement rhythm";
     syncNumberEl.textContent = result.score + "%";
     barFillEl.style.width = result.score + "%";
 
-    if (result.mode === "sync"){
-      statusText.textContent = "Tracking two people… keep chatting naturally.";
+    // Low-light / low-confidence handling: say so plainly rather than pretending to read well.
+    var recentConf = trackingConfSamples.slice(-25);
+    var lowLight = recentConf.length >= 10 && avg(recentConf) < 0.35;
+    if (lowLight){
+      statusText.textContent = "Low light or the camera can't see clearly — move into better light if you can.";
+    } else if (result.mode === "sync"){
+      statusText.textContent = "Reading both people's movement… keep going naturally.";
     } else {
-      statusText.textContent = "Tracking your movement and energy…";
+      statusText.textContent = "Reading your movement…";
     }
 
     if (now >= demoEndTime && !finished){
@@ -1792,14 +2587,67 @@
   }
 
   function computeBadge(result){
-    if (result.mode === "sync"){
-      if (result.score >= 80) return { emoji: "🏅", label: "Real Rapport" };
-      if (result.score >= 55) return { emoji: "🤝", label: "Good Connection" };
-      return { emoji: "🌱", label: "Nice Start" };
+    // Earned by COMPLETING the exercise — never by a "good"/"healthy" result. The backend
+    // refines the label (e.g. "In Sync" / "Showed Up") after it scores the submission.
+    return { emoji: "🎯", label: "Sync Check Complete" };
+  }
+
+  // Neutral, observable-movement feedback only. No inferences about mood, personality,
+  // honesty, or health, and no single gesture is turned into a conclusion.
+  function buildObservations(result){
+    var obs = [];
+    var magsA = history[0].map(function(h){ return h.mag; });
+    var quality = avg(trackingConfSamples);
+
+    if (trackingConfSamples.length >= 10 && quality < 0.35){
+      obs.push("Your movements were hard to detect at times — likely the camera angle or lighting — so the number is a rough reading.");
     }
-    if (result.score >= 75) return { emoji: "⚡", label: "Bringing The Energy" };
-    if (result.score >= 45) return { emoji: "🙂", label: "Showing Up" };
-    return { emoji: "🌱", label: "Nice Start" };
+
+    if (result.mode === "sync"){
+      var magsB = history[1].map(function(h){ return h.mag; });
+      var corr = pearsonCorrelation(magsA, magsB);
+      if (corr === null){
+        obs.push("There wasn't quite enough shared movement to compare timing closely.");
+      } else if (corr >= 0.5){
+        obs.push("Your movement timing was closely aligned for much of the exercise.");
+      } else if (corr >= 0.2){
+        obs.push("Your movements lined up at some moments and moved independently at others.");
+      } else {
+        obs.push("Your movements mostly kept their own timing rather than following each other's.");
+      }
+    } else {
+      obs.push(avg(magsA) < 0.6
+        ? "You stayed fairly still — there was a little movement to read, but not a lot."
+        : "You kept up a steady amount of movement throughout.");
+    }
+
+    if (magsA.length >= 8){
+      var mid = Math.floor(magsA.length / 2);
+      var sd1 = stddev(magsA.slice(0, mid));
+      var sd2 = stddev(magsA.slice(mid));
+      if (sd2 < sd1 * 0.8){
+        obs.push("Your rhythm became more consistent during the second half.");
+      } else if (sd2 > sd1 * 1.25){
+        obs.push("Your pace varied more as the exercise went on.");
+      } else {
+        obs.push("Your rhythm stayed fairly steady from start to finish.");
+      }
+    }
+
+    if (!obs.length){
+      obs.push("Thanks for giving it a go — the camera didn't pick up enough this time to say much.");
+    }
+    return obs.slice(0, 3);
+  }
+
+  function renderObservations(obs){
+    observationListEl.innerHTML = "";
+    obs.forEach(function(text, i){
+      var li = document.createElement("li");
+      li.style.animationDelay = (i * 90) + "ms";
+      li.textContent = text;
+      observationListEl.appendChild(li);
+    });
   }
 
   function finishDemo(result){
@@ -1810,6 +2658,7 @@
     if (rafId) cancelAnimationFrame(rafId);
     if (bodyPose && bodyPose.detectStop) { try { bodyPose.detectStop(); } catch(e){} }
     if (mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream = null; }
+    showRecIndicator(false);
     if (videoWrapEl) videoWrapEl.classList.remove("tracking");
 
     syncRunning.style.display = "none";
@@ -1817,20 +2666,39 @@
 
     finalNumberEl.textContent = "0%";
     animateCountUp(finalNumberEl, result.score, 900);
-
-    if (result.mode === "sync"){
-      resultModeLabelEl.textContent = "Sync Score";
-      finalMessageEl.textContent = result.score + "% in sync — real rapport detected.";
-    } else {
-      resultModeLabelEl.textContent = "Engagement Energy";
-      finalMessageEl.textContent = result.score + "% engagement energy — you brought real presence to that chat.";
-    }
+    resultModeLabelEl.textContent = result.mode === "sync" ? "Movement sync" : "Movement rhythm";
+    renderObservations(buildObservations(result));
 
     state.progress.syncDone = true;
     state.badge = computeBadge(result);
     var badgeLine = document.getElementById("badgeLine");
     badgeLine.style.display = "block";
     badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+    submitSyncToBackend(result);
+  }
+
+  // The webcam feed is processed entirely on-device (pose only, never uploaded). We send just
+  // the final numeric score to Python, which awards the badge authoritatively (ARCHITECTURE §11).
+  function submitSyncToBackend(result){
+    if (!backend.up) return;
+    var exercise = result.mode === "sync" ? "mirror" : "solo";
+    // Consent was already recorded before the camera opened → go straight to a scored session.
+    // Only the numeric score leaves the device; landmark buffers never do.
+    apiFetch("/api/v1/sync-check/sessions", { method: "POST",
+      body: JSON.stringify({ exercise_type: exercise }) })
+      .then(function(s){
+        return apiFetch("/api/v1/sync-check/" + s.sync_session_id + "/complete", { method: "POST",
+          body: JSON.stringify({ client_score: result.score }) });
+      })
+      .then(function(done){
+        if (done && done.badge_name){
+          var emoji = (state.badge && state.badge.emoji) ? state.badge.emoji : "🎯";
+          state.badge = { emoji: emoji, label: done.badge_name };
+          var line = document.getElementById("badgeLine");
+          if (line) line.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+        }
+      })
+      .catch(function(){});  // invalid/expired session or backend down → keep the local result
   }
 
   // Fallback for when camera/model isn't available at all: simulate a short manual demo
@@ -1838,6 +2706,8 @@
   function beginManualFallback(){
     syncRunning.style.display = "block";
     video.style.display = "none";
+    showRecIndicator(false);                       // no camera → no recording indicator
+    if (stopCamBtn) stopCamBtn.style.display = "none";
     var fakeSeconds = 8;
     var start = Date.now();
     var end = start + fakeSeconds * 1000;
@@ -1847,7 +2717,7 @@
       timerTextEl.textContent = remaining + "s remaining";
       var progress = Math.min(1, (now - start) / (fakeSeconds * 1000));
       var score = Math.round(20 + progress * 55);
-      syncModeLabelEl.textContent = "Engagement Energy";
+      syncModeLabelEl.textContent = "Movement rhythm";
       syncNumberEl.textContent = score + "%";
       barFillEl.style.width = score + "%";
       statusText.textContent = "Camera unavailable — showing a sample readout.";
@@ -1855,18 +2725,31 @@
         clearInterval(interval);
         syncRunning.style.display = "none";
         syncResult.style.display = "block";
-        resultModeLabelEl.textContent = "Engagement Energy";
+        resultModeLabelEl.textContent = "Movement rhythm";
         finalNumberEl.textContent = score + "%";
-        finalMessageEl.textContent = score + "% engagement energy — you brought real presence to that chat.";
+        renderObservations([
+          "Your camera wasn't available, so this was a sample run rather than a real reading.",
+          "Try again with a webcam in good light to measure your actual movement."
+        ]);
 
         state.progress.syncDone = true;
         state.badge = computeBadge({ mode: "engagement", score: score });
         var badgeLine = document.getElementById("badgeLine");
         badgeLine.style.display = "block";
         badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+        submitSyncToBackend({ mode: "engagement", score: score });
       }
     }, 200);
   }
+
+  // ---------- Boot: connect to the Python backend (non-blocking; degrades if absent) ----------
+  backendBootstrap().then(function(){
+    if (backend.up){
+      console.info("Closer: connected to Python backend at " + (BACKEND || location.origin));
+    } else {
+      console.info("Closer: backend unavailable — running in on-device fallback mode");
+    }
+  });
 
 })();
 </script>

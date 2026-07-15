@@ -1,0 +1,58 @@
+# Closer — MVP deployment (ARCHITECTURE.md §16, stage 1).
+# One FastAPI app + Postgres + Redis. The scripted LLM fallback means this stack runs with no
+# external model. To use a real model, set CC_LLM_* (see backend/README.md).
+#
+#   docker compose -f deployment/compose/mvp.yml up --build
+
+services:
+  api:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      CC_ENVIRONMENT: staging
+      CC_DEBUG: "false"
+      CC_DATABASE_URL: postgresql+psycopg://cc:cc@db:5432/connection_check
+      # Real AI chat via Groq — the key stays server-side. Get one at console.groq.com and
+      # export GROQ_API_KEY in your shell (or a .env next to this file) before `up`.
+      CC_LLM_PROVIDER: ${CC_LLM_PROVIDER:-scripted}
+      CC_GROQ_API_KEY: ${GROQ_API_KEY:-}
+      CC_GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      # Alternative: vLLM's OpenAI server or another OpenAI-compatible endpoint:
+      # CC_LLM_PROVIDER: openai_compatible
+      # CC_LLM_BASE_URL: http://vllm:8000/v1
+      # CC_LLM_API_KEY: ${CC_LLM_API_KEY}
+      # CC_LLM_MODEL: your-model-id
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: cc
+      POSTGRES_PASSWORD: cc
+      POSTGRES_DB: connection_check
+    volumes:
+      - cc_pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # Background worker (embeddings, deletion cascades, community refresh, check-ins).
+  # Uncomment once Celery is wired in:
+  # worker:
+  #   build: { context: ../../backend, dockerfile: Dockerfile }
+  #   command: celery -A app.workers.celery_app worker -B
+  #   environment:
+  #     CC_DATABASE_URL: postgresql+psycopg://cc:cc@db:5432/connection_check
+  #   depends_on: [db, redis]
+
+volumes:
+  cc_pgdata:
