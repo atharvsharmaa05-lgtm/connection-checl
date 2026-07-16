@@ -22,11 +22,15 @@ services:
         value: groq
       - key: CC_GROQ_MODEL
         value: llama-3.3-70b-versatile
-      # Secrets — set these in the Render dashboard (sync:false = not stored in this file):
+      # Secret — set in the Render dashboard (sync:false = not stored in this file):
       - key: CC_GROQ_API_KEY          # your Groq key (rotate the one shared in chat!)
         sync: false
-      - key: CC_CORS_ALLOW_ORIGINS    # your Vercel URL, e.g. https://closer.vercel.app
-        sync: false
+      # CORS: the deployed Vercel frontend (public URLs, safe to commit). The regex also
+      # allows this project's Vercel preview subdomains.
+      - key: CC_CORS_ALLOW_ORIGINS
+        value: https://connection-checl.vercel.app
+      - key: CC_CORS_ALLOW_ORIGIN_REGEX
+        value: https://connection-checl[a-z0-9-]*\.vercel\.app
       # Persistence (optional): uncomment the database below + this var to keep data across
       # restarts. Without it, the free instance uses SQLite that resets on restart/spin-down.
       # - key: CC_DATABASE_URL

@@ -46,12 +46,17 @@ def create_app() -> FastAPI:
         description="Supportive social-connection coach. Not therapy, not a crisis service.",
         lifespan=lifespan,
     )
-    # Dev: allow everything. Prod: allow only the configured frontend origin(s) so the Vercel
-    # site can call this API cross-origin (auth is a Bearer token, so no cookies/credentials).
-    cors_origins = ["*"] if settings.debug else settings.cors_origins_list
+    # Dev: allow everything. Prod: allow the configured frontend origin(s) so the Vercel site
+    # can call this API cross-origin (auth is a Bearer token, so no cookies/credentials).
+    if settings.debug:
+        cors_origins, cors_regex = ["*"], None
+    else:
+        cors_origins = settings.cors_origins_list
+        cors_regex = settings.cors_allow_origin_regex or None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
+        allow_origin_regex=cors_regex,
         allow_methods=["*"],
         allow_headers=["*"],
     )

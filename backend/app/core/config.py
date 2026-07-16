@@ -54,10 +54,15 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
 
     # --- CORS ---
-    # In dev, all origins are allowed. In production, set this to your frontend origin(s),
-    # comma-separated, e.g. "https://closer.vercel.app,https://www.closer.app".
+    # In dev, all origins are allowed. In production, set these to your frontend origin(s).
+    # cors_allow_origins: exact origins, comma-separated (e.g. "https://closer.vercel.app").
+    # cors_allow_origin_regex: a regex to also match (e.g. Vercel preview subdomains).
     cors_allow_origins: str = Field(
         default="", validation_alias=AliasChoices("CC_CORS_ALLOW_ORIGINS", "CORS_ALLOW_ORIGINS")
+    )
+    cors_allow_origin_regex: str = Field(
+        default="",
+        validation_alias=AliasChoices("CC_CORS_ALLOW_ORIGIN_REGEX", "CORS_ALLOW_ORIGIN_REGEX"),
     )
 
     # --- Safety policy ---
