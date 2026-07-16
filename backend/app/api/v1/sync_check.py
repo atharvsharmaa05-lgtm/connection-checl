@@ -22,6 +22,7 @@ from app.schemas.sync_check import (
     SyncCheckSubmission,
 )
 from app.sync_check import scoring
+from app.sync_check.summary import summarize_movement
 
 router = APIRouter(tags=["sync_check"])
 
@@ -51,7 +52,7 @@ def start_sync_session(
 
 
 @router.post("/sync-check/{sync_session_id}/complete", response_model=SyncCheckResult)
-def complete_sync_session(
+async def complete_sync_session(
     sync_session_id: str,
     body: SyncCheckSubmission,
     session: AnonymousSession = Depends(get_session),
@@ -73,6 +74,11 @@ def complete_sync_session(
     )
     db.commit()
 
+    # Neutral, movement-only recap. Falls back to a deterministic template with no LLM.
+    metrics = body.metrics.model_dump() if body.metrics else {}
+    metrics.setdefault("people", 2 if exercise_type in ("mirror", "imitation") else 1)
+    summary = await summarize_movement(metrics) if result.quality_ok else None
+
     return SyncCheckResult(
         sync_session_id=sync_session_id,
         score=result.score,
@@ -80,4 +86,5 @@ def complete_sync_session(
         quality_note=result.quality_note,
         badge_awarded=badge is not None,
         badge_name=badge,
+        summary=summary,
     )

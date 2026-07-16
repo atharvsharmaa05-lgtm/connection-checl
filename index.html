@@ -4,7 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Closer</title>
-<script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
+<!-- Face detection uses MediaPipe Tasks Vision, loaded on demand via dynamic import()
+     inside the Sync tab (see loadFaceDetector). No global script tag needed. -->
 <style>
   :root{
     --bg: #0E0F12;
@@ -545,6 +546,13 @@
 
   .sync-controls{ display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 
+  /* Sync: model-phrased neutral movement recap (headline above the measured bullets) */
+  .sync-summary{
+    max-width: 480px; margin: 16px auto 4px; font-size: 1.12rem; line-height: 1.5;
+    color: var(--text); font-weight: 500;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
   /* Sync: neutral observations (no psychological conclusions) */
   .observation-list{ list-style: none; padding: 0; margin: 18px auto; max-width: 460px; text-align: left; }
   .observation-list li{
@@ -720,6 +728,7 @@
     <div class="card chat-card">
       <div class="eyebrow" style="text-align:center;">PRACTICE ROUND</div>
       <h2 id="talkHeading">Let's practice it</h2>
+      <p class="lead" id="talkSubtitle" style="text-align:center; font-size:0.98rem;">A supportive space to rehearse real conversations &mdash; a social-practice coach, <strong>not a therapist, psychologist, or diagnosis</strong>.</p>
 
       <div id="highTierBlock" style="display:none;">
         <p id="highTierMessage"></p>
@@ -812,13 +821,13 @@
     <div class="card">
       <div class="eyebrow">CONNECTION WARM-UP</div>
       <h2>Sync Check</h2>
-      <p class="lead" id="syncIntroText">A quick, playful movement exercise. With a webcam it looks at how your <strong>movements line up over time</strong> &mdash; the timing and rhythm of small motions, not your face, mood, or personality. Do it solo, or with someone next to you.</p>
+      <p class="lead" id="syncIntroText">A quick, playful movement exercise. With a webcam it detects your face and hands and looks at how your <strong>head and hand movements line up over time</strong> &mdash; the timing and rhythm, not facial expression, mood, or personality. Do it solo, or with someone next to you.</p>
 
       <div id="syncPreStart">
         <div class="consent-gate">
           <div class="consent-title">Before we turn on the camera</div>
           <ul class="consent-points">
-            <li>The webcam is processed <strong>on this device only</strong> &mdash; as movement points, never a stored face image.</li>
+            <li>The webcam is processed <strong>on this device only</strong> &mdash; as face-position points, never a stored image.</li>
             <li><strong>No video or images are recorded, saved, or uploaded.</strong> Only a final movement-sync number leaves your device, to award a completion badge.</li>
             <li>A <strong>&ldquo;camera on&rdquo; indicator</strong> shows the whole time, and you can stop the camera with one tap.</li>
             <li>This measures movement timing and rhythm &mdash; not personality, mood, honesty, or health.</li>
@@ -840,8 +849,8 @@
         </div>
         <div class="metrics-row" id="metricsRow">
           <div class="metric"><span class="metric-dot" id="mFaceDot"></span><span class="metric-label">Face</span><span class="metric-val" id="mFace">&mdash;</span></div>
-          <div class="metric"><span class="metric-dot" id="mHandsDot"></span><span class="metric-label">Gestures</span><span class="metric-val" id="mHands">&mdash;</span></div>
-          <div class="metric"><span class="metric-label">Movement</span><span class="metric-val" id="mMove">&mdash;</span></div>
+          <div class="metric"><span class="metric-dot" id="mGestDot"></span><span class="metric-label">Gestures</span><span class="metric-val" id="mGest">&mdash;</span></div>
+          <div class="metric"><span class="metric-label">Head movement</span><span class="metric-val" id="mMove">&mdash;</span></div>
           <div class="metric"><span class="metric-label">People</span><span class="metric-val" id="mPeople">0</span></div>
         </div>
         <div class="status-text" id="statusText">Getting ready&hellip;</div>
@@ -860,6 +869,7 @@
       <div id="syncResult" style="display:none;">
         <div class="sync-mode-label" id="resultModeLabel">Movement sync</div>
         <div class="sync-number" id="finalNumber">0%</div>
+        <p class="sync-summary" id="syncSummary" style="display:none;"></p>
         <ul class="observation-list" id="observationList"></ul>
         <div class="badge-line" id="badgeLine" style="display:none;"></div>
         <div class="footer-note" id="syncPrivacyNote">Camera off. Nothing was recorded or saved &mdash; only the number above left your device.</div>
@@ -1211,6 +1221,7 @@
   var speakToggleLabel = document.getElementById("speakToggleLabel");
   var continueFromTalkBtn = document.getElementById("continueFromTalkBtn");
   var talkHeading = document.getElementById("talkHeading");
+  var talkSubtitle = document.getElementById("talkSubtitle");
   var aiSettingsBtn = document.getElementById("aiSettingsBtn");
 
   var chatBusy = false;
@@ -1254,6 +1265,7 @@
     resetTalkScreen();
 
     if (state.tier === "high" || backend.showSupport){
+      if (talkSubtitle) talkSubtitle.style.display = "none";
       talkHeading.textContent = "Before anything else";
       document.getElementById("highTierMessage").textContent =
         "What you're feeling might be more than everyday loneliness — and that's completely okay to say out loud. Please consider talking it through with someone you trust, or a counselor who can really help. You don't have to carry this alone.";
@@ -1261,6 +1273,7 @@
       return;
     }
 
+    if (talkSubtitle) talkSubtitle.style.display = "block";
     talkHeading.textContent = "Let's practice it";
     chatArea.style.display = "block";
 
@@ -2045,12 +2058,13 @@
   var finalNumberEl = document.getElementById("finalNumber");
   var resultModeLabelEl = document.getElementById("resultModeLabel");
   var observationListEl = document.getElementById("observationList");
+  var syncSummaryEl = document.getElementById("syncSummary");
   var tryAgainBtn = document.getElementById("tryAgainBtn");
   var soloOverrideBtn = document.getElementById("soloOverrideBtn");
   var mFaceEl = document.getElementById("mFace");
   var mFaceDot = document.getElementById("mFaceDot");
-  var mHandsEl = document.getElementById("mHands");
-  var mHandsDot = document.getElementById("mHandsDot");
+  var mGestEl = document.getElementById("mGest");
+  var mGestDot = document.getElementById("mGestDot");
   var mMoveEl = document.getElementById("mMove");
   var mPeopleEl = document.getElementById("mPeople");
   var videoWrapEl = document.querySelector(".video-wrap");
@@ -2072,11 +2086,24 @@
   var SOLO_OVERRIDE_DELAY_MS = 8000;
 
   var mediaStream = null;
-  var bodyPose = null;
+  var faceDetector = null;        // MediaPipe Tasks-Vision FaceDetector instance
+  var handLandmarker = null;      // MediaPipe HandLandmarker (optional — gestures)
+  var faceDetectorLoading = false;
   var detecting = false;
   var rafId = null;
   var timerInterval = null;
-  var lastPoses = [];
+  var lastDetections = [];        // most recent frame's face detections (reused between frames)
+  var lastHands = [];             // most recent frame's hand landmark sets
+  var lastVideoTime = -1;         // guards face detectForVideo against re-running on same frame
+  var lastHandVideoTime = -1;     // same guard for the hand model
+
+  // MediaPipe assets (verified reachable). Pinned for reproducibility.
+  var MP_VERSION = "0.10.20";
+  var MP_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MP_VERSION;
+  var FACE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_detector/" +
+    "blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+  var HAND_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/" +
+    "hand_landmarker/float16/1/hand_landmarker.task";
 
   var phase = "idle"; // idle | connecting | gating | countdown | running | done
   var twoPersonStreakStart = null;
@@ -2091,32 +2118,39 @@
 
   function resetMetrics(){
     if (!mFaceEl) return;
-    mFaceEl.innerHTML = "&mdash;"; mHandsEl.innerHTML = "&mdash;";
+    mFaceEl.innerHTML = "&mdash;";
+    if (mGestEl){ mGestEl.innerHTML = "&mdash;"; mGestDot.classList.remove("on"); }
     mMoveEl.innerHTML = "&mdash;"; mPeopleEl.textContent = "0";
-    mFaceDot.classList.remove("on"); mHandsDot.classList.remove("on");
+    mFaceDot.classList.remove("on");
   }
 
-  // Live proof-of-detection: shows the user the camera is actually seeing their face,
-  // hands, and movement — updated every animation frame.
-  function updateDetectionMetrics(feat, people){
+  // Live proof-of-detection: shows the user the camera is actually seeing faces + hands and
+  // picking up movement — updated every animation frame so a booth visitor SEES it working.
+  function updateDetectionMetrics(feat, people, handCount){
     if (!mFaceEl) return;
     if (feat){
-      mFaceEl.textContent = Math.round(Math.min(1, feat.faceConf) * 100) + "%";
+      mFaceEl.textContent = Math.round(Math.min(1, feat.conf) * 100) + "%";
       mFaceDot.classList.add("on");
-      mHandsEl.textContent = feat.hands.length
-        ? feat.hands.length + (feat.hands.length === 1 ? " hand" : " hands") : "none";
-      mHandsDot.classList.toggle("on", feat.hands.length > 0);
     } else {
       mFaceEl.textContent = "searching…";
       mFaceDot.classList.remove("on");
-      mHandsEl.innerHTML = "&mdash;";
-      mHandsDot.classList.remove("on");
+    }
+    if (mGestEl){
+      if (!handLandmarker){
+        mGestEl.textContent = "off";              // hand model not loaded (optional)
+        mGestDot.classList.remove("on");
+      } else {
+        mGestEl.textContent = handCount
+          ? handCount + (handCount === 1 ? " hand" : " hands") : "none";
+        mGestDot.classList.toggle("on", handCount > 0);
+      }
     }
     mPeopleEl.textContent = String(people);
 
+    // Movement is normalised to face-heights/frame, so the bar reads the same at any resolution.
     var recent = history[0].slice(-8);
     var m = recent.length ? recent.reduce(function(a, h){ return a + h.mag; }, 0) / recent.length : 0;
-    var level = Math.max(0, Math.min(6, Math.round(m / 2.5)));
+    var level = Math.max(0, Math.min(6, Math.round(m / 0.012)));
     mMoveEl.textContent = "█".repeat(level) + "░".repeat(6 - level);
   }
   var demoStartTime = null;
@@ -2191,9 +2225,8 @@
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (soloOverrideTimeout){ clearTimeout(soloOverrideTimeout); soloOverrideTimeout = null; }
-    if (bodyPose && bodyPose.detectStop) {
-      try { bodyPose.detectStop(); } catch(e){}
-    }
+    // Detection stops when the rAF loop stops (detecting=false above); the FaceDetector
+    // instance is kept for reuse so a re-run doesn't re-download the model.
     if (mediaStream){
       mediaStream.getTracks().forEach(function(t){ t.stop(); });
       mediaStream = null;
@@ -2270,12 +2303,12 @@
         return video.play();
       })
       .then(function(){
-        statusText.textContent = "Loading pose model…";
+        statusText.textContent = "Loading face model…";
         // Wait for real video dimensions before sizing the overlay canvas.
         function ready(){
           overlay.width = video.videoWidth || 640;
           overlay.height = video.videoHeight || 480;
-          initBodyPoseIfNeeded(beginGating);
+          loadDetectorsThen(beginGating);
         }
         if (video.videoWidth) ready();
         else video.addEventListener("loadedmetadata", ready, { once: true });
@@ -2296,37 +2329,74 @@
     return !(h === "localhost" || h === "127.0.0.1" || h === "::1");
   }
 
-  function initBodyPoseIfNeeded(cb){
-    if (bodyPose){ cb(); return; }
-    try {
-      bodyPose = ml5.bodyPose("MoveNet", { modelType: "MULTIPOSE_LIGHTNING" }, function(){
-        cb();
+  // Load MediaPipe detectors once (lazily, via dynamic import), then run cb().
+  //   * FaceDetector is REQUIRED — its failure falls back to a sample run (never a blank screen).
+  //   * HandLandmarker is OPTIONAL — if it can't load, gestures are simply off and the face
+  //     flow keeps working.
+  function loadDetectorsThen(cb){
+    if (faceDetector){ cb(); return; }
+    if (faceDetectorLoading) return; // a load is already in flight
+    faceDetectorLoading = true;
+    statusText.textContent = "Loading face + hand models… (first time downloads a few MB)";
+
+    import(MP_BASE + "/vision_bundle.mjs")
+      .then(function(vision){
+        return vision.FilesetResolver.forVisionTasks(MP_BASE + "/wasm").then(function(resolver){
+          function makeFace(delegate){
+            return vision.FaceDetector.createFromOptions(resolver, {
+              baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: delegate },
+              runningMode: "VIDEO",
+              minDetectionConfidence: 0.4
+            });
+          }
+          function makeHands(delegate){
+            return vision.HandLandmarker.createFromOptions(resolver, {
+              baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate: delegate },
+              runningMode: "VIDEO",
+              numHands: 4,
+              minHandDetectionConfidence: 0.4
+            });
+          }
+          // Face first (required); then hands (optional — a failure just disables gestures).
+          return makeFace("GPU").catch(function(){ return makeFace("CPU"); })
+            .then(function(fd){
+              faceDetector = fd;
+              return makeHands("GPU").catch(function(){ return makeHands("CPU"); })
+                .then(function(hl){ handLandmarker = hl; })
+                .catch(function(e){ console.warn("HandLandmarker unavailable; gestures off:", e); });
+            });
+        });
+      })
+      .then(function(){
+        faceDetectorLoading = false;
+        // The user may have stopped the camera / left the tab while the models downloaded.
+        if (phase === "connecting") cb();
+      })
+      .catch(function(err){
+        faceDetectorLoading = false;
+        console.error("FaceDetector load failed:", err);
+        if (phase !== "connecting") return; // user already stopped/left
+        statusText.textContent = "Couldn't load the face model (check your internet connection). "
+          + "Showing a sample readout instead.";
+        beginManualFallback();
       });
-    } catch (e){
-      statusText.textContent = "Pose model unavailable. Falling back to a manual demo.";
-      beginManualFallback();
-    }
   }
 
   function beginGating(){
     phase = "gating";
     detecting = true;
     twoPersonStreakStart = null;
-    statusText.textContent = "Move around a little — or tap “Just me” to start solo.";
+    lastVideoTime = -1;
+    lastDetections = [];
+    lastHandVideoTime = -1;
+    lastHands = [];
+    statusText.textContent = "Center your face in the frame — or tap “Just me” to start solo.";
     timerTextEl.textContent = "Two people in frame starts a sync score automatically.";
-
-    try {
-      bodyPose.detectStart(video, function(results){
-        lastPoses = results || [];
-      });
-    } catch(e){
-      // fall back to relying on lastPoses staying empty; drawLoop still runs safely.
-    }
 
     // Solo-first: the option is available immediately, not after a long wait.
     soloOverrideBtn.style.display = "inline-block";
 
-    drawLoop();
+    syncLoop();
   }
 
   function beginCountdown(){
@@ -2357,109 +2427,142 @@
     timerInterval = setInterval(updateTimerAndScore, 200);
   }
 
-  function keypointsFor(pose){
-    if (!pose || !pose.keypoints) return null;
-    var map = {};
-    pose.keypoints.forEach(function(kp){
-      map[kp.name] = kp;
-    });
-    return map;
-  }
-
-  function midpoint(kp1, kp2){
-    if (!kp1 || !kp2) return null;
-    var c1 = (kp1.confidence !== undefined) ? kp1.confidence : (kp1.score || 0);
-    var c2 = (kp2.confidence !== undefined) ? kp2.confidence : (kp2.score || 0);
-    return { x: (kp1.x + kp2.x) / 2, y: (kp1.y + kp2.y) / 2, confidence: Math.min(c1, c2) };
-  }
-
-  function kpConf(kp){
-    if (!kp) return 0;
-    return kp.confidence !== undefined ? kp.confidence : (kp.score || 0);
-  }
-
-  // We deliberately track only the FACE (eyes/nose) and GESTURES (wrists/hands),
-  // never the whole body — the exercise is about facial presence and hand gestures.
-  function faceAndGestures(pose){
-    var kps = keypointsFor(pose);
-    if (!kps) return null;
-    var leye = kps["left_eye"], reye = kps["right_eye"], nose = kps["nose"];
-    var faceConf = Math.max(kpConf(leye), kpConf(reye), kpConf(nose));
-    var face = null;
-    if (kpConf(leye) > 0.2 && kpConf(reye) > 0.2){
-      face = { x: (leye.x + reye.x) / 2, y: (leye.y + reye.y) / 2 };
-    } else if (kpConf(nose) > 0.2){
-      face = { x: nose.x, y: nose.y };
+  // Run MediaPipe FaceDetector on the current video frame. Guarded so it only runs once per
+  // actual video frame (detectForVideo requires strictly-increasing timestamps), and reuses
+  // the previous detections between frames. Never throws out to the loop.
+  function detectFaces(nowMs){
+    if (!faceDetector || !video.videoWidth) return lastDetections;
+    if (video.currentTime === lastVideoTime) return lastDetections;
+    lastVideoTime = video.currentTime;
+    try {
+      var res = faceDetector.detectForVideo(video, nowMs);
+      lastDetections = (res && res.detections) ? res.detections : [];
+    } catch (e){
+      // Keep the last good detections for this frame; the loop stays alive.
     }
-    if (!face) return null;
-    var hands = [];
-    var lw = kps["left_wrist"], rw = kps["right_wrist"];
-    if (kpConf(lw) > 0.15) hands.push({ x: lw.x, y: lw.y });
-    if (kpConf(rw) > 0.15) hands.push({ x: rw.x, y: rw.y });
-    return { face: face, hands: hands, faceConf: faceConf };
+    return lastDetections;
   }
 
-  // Kept for slot-sorting/gating: the tracked point is the face centre.
-  function trackedPointForPose(pose){
-    var f = faceAndGestures(pose);
-    if (!f) return null;
-    return { x: f.face.x, y: f.face.y, confidence: f.faceConf };
+  // Reduce one FaceDetector detection to a stable point + size + confidence, in video pixels.
+  function faceFromDetection(det){
+    if (!det || !det.boundingBox) return null;
+    var bb = det.boundingBox; // originX/originY/width/height in pixels
+    var conf = (det.categories && det.categories[0] && det.categories[0].score != null)
+      ? det.categories[0].score : 1;
+    return {
+      x: bb.originX + bb.width / 2,
+      y: bb.originY + bb.height / 2,
+      w: bb.width, h: bb.height, conf: conf, hands: []
+    };
   }
 
-  function drawLoop(){
+  // Run HandLandmarker on the current frame (same per-frame guard as faces). Optional model:
+  // returns [] when it isn't loaded so the rest of the loop is unaffected.
+  function detectHands(nowMs){
+    if (!handLandmarker || !video.videoWidth) return lastHands;
+    if (video.currentTime === lastHandVideoTime) return lastHands;
+    lastHandVideoTime = video.currentTime;
+    try {
+      var res = handLandmarker.detectForVideo(video, nowMs);
+      lastHands = (res && res.landmarks) ? res.landmarks : [];
+    } catch (e){
+      // keep last hands for this frame
+    }
+    return lastHands;
+  }
+
+  // Stable palm-ish centre from a hand's 21 normalised landmarks → video pixels.
+  function handCenter(lm){
+    if (!lm || lm.length < 18) return null;
+    var pts = [lm[0], lm[5], lm[17]]; // wrist + index-MCP + pinky-MCP
+    var x = 0, y = 0;
+    pts.forEach(function(p){ x += p.x; y += p.y; });
+    return { x: (x / 3) * overlay.width, y: (y / 3) * overlay.height };
+  }
+
+  function syncLoop(){
     if (!detecting) return;
     overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
 
-    // Sort poses left-to-right for stable slot assignment during a short clip
-    var poses = (lastPoses || []).slice(0, 2);
-    poses.sort(function(a, b){
-      var pa = trackedPointForPose(a);
-      var pb = trackedPointForPose(b);
-      var ax = pa ? pa.x : 9999;
-      var bx = pb ? pb.x : 9999;
-      return ax - bx;
-    });
-
     var now = Date.now();
+    var mp = performance.now();
+
+    // --- Pass 1: faces → left/right slots -------------------------------------------------
+    var dets = detectFaces(mp).slice(0, 2);
+    dets.sort(function(a, b){
+      var fa = faceFromDetection(a), fb = faceFromDetection(b);
+      return (fa ? fa.x : 9999) - (fb ? fb.x : 9999);
+    });
+    var slotFeats = [null, null];
+    for (var s = 0; s < 2; s++){
+      var f = dets[s] ? faceFromDetection(dets[s]) : null;
+      if (f && f.conf >= 0.3) slotFeats[s] = f;
+    }
+
+    // --- Pass 2: hands → nearest occupied slot (by x) -------------------------------------
+    var handCount = 0;
+    detectHands(mp).forEach(function(lm){
+      var c = handCenter(lm);
+      if (!c) return;
+      handCount++;
+      var best = -1, bestD = Infinity;
+      for (var k = 0; k < 2; k++){
+        if (!slotFeats[k]) continue;
+        var d = Math.abs(c.x - slotFeats[k].x);
+        if (d < bestD){ bestD = d; best = k; }
+      }
+      if (best >= 0) slotFeats[best].hands.push(c);
+    });
+    // Stable within-slot hand order (by x) so frame-to-frame index matching is sensible.
+    for (var s2 = 0; s2 < 2; s2++){
+      if (slotFeats[s2]) slotFeats[s2].hands.sort(function(p, q){ return p.x - q.x; });
+    }
+
+    // --- Draw + movement + history --------------------------------------------------------
     var slotsSeen = 0;
     var primaryFeat = null;
     for (var slot = 0; slot < 2; slot++){
-      var pose = poses[slot];
-      var feat = pose ? faceAndGestures(pose) : null;
+      var feat = slotFeats[slot];
 
       if (feat){
         slotsSeen++;
         if (slot === 0) primaryFeat = feat;
         var color = slot === 0 ? "rgba(217,119,87,0.95)" : "rgba(79,166,149,0.95)";
 
-        // Draw the face marker.
+        // Face box + centre dot.
+        overlayCtx.strokeStyle = color;
+        overlayCtx.lineWidth = 3;
+        overlayCtx.strokeRect(feat.x - feat.w / 2, feat.y - feat.h / 2, feat.w, feat.h);
         overlayCtx.beginPath();
-        overlayCtx.arc(feat.face.x, feat.face.y, 11, 0, Math.PI * 2);
+        overlayCtx.arc(feat.x, feat.y, 6, 0, Math.PI * 2);
         overlayCtx.fillStyle = color;
         overlayCtx.fill();
-        // Draw hand/gesture markers (hollow rings).
+        // Hand markers (hollow rings).
         feat.hands.forEach(function(h){
           overlayCtx.beginPath();
-          overlayCtx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+          overlayCtx.arc(h.x, h.y, 10, 0, Math.PI * 2);
           overlayCtx.strokeStyle = color;
           overlayCtx.lineWidth = 3;
           overlayCtx.stroke();
         });
 
-        confidenceHistory[slot].push(feat.faceConf);
+        confidenceHistory[slot].push(feat.conf);
 
-        // Movement signal = face motion + hand-gesture motion (no torso/legs).
+        // Movement = head motion + hand-gesture motion, each normalised by face size (so it's
+        // resolution-independent). Head and hand components are tracked separately for the recap.
         var prev = lastFeatures[slot];
         if (prev){
-          var fdx = feat.face.x - prev.face.x, fdy = feat.face.y - prev.face.y;
-          var mag = Math.sqrt(fdx * fdx + fdy * fdy);
+          var scale = feat.h || 100;
+          var dx = feat.x - prev.x, dy = feat.y - prev.y;
+          var headMag = Math.sqrt(dx * dx + dy * dy) / scale;
+          var handMag = 0;
           var nHands = Math.min(feat.hands.length, prev.hands.length);
           for (var hi = 0; hi < nHands; hi++){
             var hdx = feat.hands[hi].x - prev.hands[hi].x;
             var hdy = feat.hands[hi].y - prev.hands[hi].y;
-            mag += Math.sqrt(hdx * hdx + hdy * hdy) * 0.7; // gestures weighted a touch lower
+            handMag += Math.sqrt(hdx * hdx + hdy * hdy) / scale;
           }
-          history[slot].push({ t: now, mag: mag });
+          history[slot].push({ t: now, mag: headMag + handMag * 0.7, head: headMag, hand: handMag });
         }
         lastFeatures[slot] = feat;
       } else {
@@ -2468,11 +2571,11 @@
       }
     }
 
-    updateDetectionMetrics(primaryFeat, slotsSeen);
+    updateDetectionMetrics(primaryFeat, slotsSeen, handCount);
 
     // Sample the primary person's detection confidence during the scored window, so the
     // result can honestly say "hard to detect" instead of inventing a number.
-    if (phase === "running") trackingConfSamples.push(primaryFeat ? primaryFeat.faceConf : 0);
+    if (phase === "running") trackingConfSamples.push(primaryFeat ? primaryFeat.conf : 0);
 
     // trim confidence history so it doesn't grow unbounded
     if (confidenceHistory[0].length > 400) confidenceHistory[0].shift();
@@ -2482,7 +2585,7 @@
       if (slotsSeen >= 2){
         if (twoPersonStreakStart === null) twoPersonStreakStart = now;
         var heldFor = now - twoPersonStreakStart;
-        statusText.textContent = "Two people detected — hold on…";
+        statusText.textContent = "Two faces detected — hold on…";
         timerTextEl.textContent = "Starting soon…";
         if (heldFor >= GATE_STREAK_MS){
           beginCountdown();
@@ -2490,13 +2593,13 @@
       } else {
         twoPersonStreakStart = null;
         statusText.textContent = slotsSeen === 1
-          ? "One person detected — we need a second person in frame too."
-          : "Two people, please stand where the camera can see you both.";
-        timerTextEl.textContent = "Waiting for two people…";
+          ? "One face detected — bring a second person into frame, or tap “Just me”."
+          : "Looking for a face… center yourself in good light, or tap “Just me”.";
+        timerTextEl.textContent = "Waiting for two faces…";
       }
     }
 
-    rafId = requestAnimationFrame(drawLoop);
+    rafId = requestAnimationFrame(syncLoop);
   }
 
   function avg(arr){
@@ -2553,8 +2656,8 @@
       var magsSelf = history[0].map(function(h){ return h.mag; });
       var variability = stddev(magsSelf);
       var meanMove = avg(magsSelf);
-      var raw = (variability * 3 + meanMove) ;
-      var pct2 = Math.round(Math.min(96, Math.max(15, raw * 8 + 25)));
+      // Movement is normalised (face-heights/frame ~0.005–0.10); reward steady presence.
+      var pct2 = Math.round(Math.min(95, Math.max(20, 25 + meanMove * 400 + variability * 300)));
       return { mode: "engagement", score: pct2 };
     }
   }
@@ -2616,9 +2719,9 @@
         obs.push("Your movements mostly kept their own timing rather than following each other's.");
       }
     } else {
-      obs.push(avg(magsA) < 0.6
+      obs.push(avg(magsA) < 0.02
         ? "You stayed fairly still — there was a little movement to read, but not a lot."
-        : "You kept up a steady amount of movement throughout.");
+        : "You kept up a steady amount of head movement throughout.");
     }
 
     if (magsA.length >= 8){
@@ -2656,7 +2759,6 @@
     detecting = false;
     phase = "done";
     if (rafId) cancelAnimationFrame(rafId);
-    if (bodyPose && bodyPose.detectStop) { try { bodyPose.detectStop(); } catch(e){} }
     if (mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream = null; }
     showRecIndicator(false);
     if (videoWrapEl) videoWrapEl.classList.remove("tracking");
@@ -2667,6 +2769,7 @@
     finalNumberEl.textContent = "0%";
     animateCountUp(finalNumberEl, result.score, 900);
     resultModeLabelEl.textContent = result.mode === "sync" ? "Movement sync" : "Movement rhythm";
+    if (syncSummaryEl){ syncSummaryEl.style.display = "none"; syncSummaryEl.textContent = ""; }
     renderObservations(buildObservations(result));
 
     state.progress.syncDone = true;
@@ -2674,28 +2777,67 @@
     var badgeLine = document.getElementById("badgeLine");
     badgeLine.style.display = "block";
     badgeLine.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
-    submitSyncToBackend(result);
+    submitSyncToBackend(result, buildSyncMetrics(result));
+  }
+
+  function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+
+  function rhythmChange(mags){
+    if (mags.length < 8) return "steady";
+    var mid = Math.floor(mags.length / 2);
+    var sd1 = stddev(mags.slice(0, mid)), sd2 = stddev(mags.slice(mid));
+    if (sd2 < sd1 * 0.8) return "more_consistent";
+    if (sd2 > sd1 * 1.25) return "less_consistent";
+    return "steady";
+  }
+
+  // Aggregate, non-identifying movement numbers for the neutral backend summary.
+  // No landmarks or frames — just a few scalars. Activity is scaled to a friendly 0..1.
+  function buildSyncMetrics(result){
+    var magsA = history[0].map(function(h){ return h.mag; });
+    var headA = history[0].map(function(h){ return h.head || 0; });
+    var handA = history[0].map(function(h){ return h.hand || 0; });
+    var m = {
+      people: result.mode === "sync" ? 2 : 1,
+      duration_seconds: DEMO_SECONDS,
+      head_movement: clamp01(avg(headA) * 6),
+      gesture_activity: clamp01(avg(handA) * 6),
+      detection_quality: clamp01(avg(trackingConfSamples)),
+      rhythm_change: rhythmChange(magsA)
+    };
+    if (result.mode === "sync"){
+      var magsB = history[1].map(function(h){ return h.mag; });
+      var corr = pearsonCorrelation(magsA, magsB);
+      m.timing_alignment = (corr === null) ? null : Math.round(corr * 100) / 100;
+    }
+    return m;
   }
 
   // The webcam feed is processed entirely on-device (pose only, never uploaded). We send just
   // the final numeric score to Python, which awards the badge authoritatively (ARCHITECTURE §11).
-  function submitSyncToBackend(result){
+  function submitSyncToBackend(result, metrics){
     if (!backend.up) return;
     var exercise = result.mode === "sync" ? "mirror" : "solo";
     // Consent was already recorded before the camera opened → go straight to a scored session.
-    // Only the numeric score leaves the device; landmark buffers never do.
+    // Only the numeric score + aggregate movement metrics leave the device; landmarks never do.
     apiFetch("/api/v1/sync-check/sessions", { method: "POST",
       body: JSON.stringify({ exercise_type: exercise }) })
       .then(function(s){
         return apiFetch("/api/v1/sync-check/" + s.sync_session_id + "/complete", { method: "POST",
-          body: JSON.stringify({ client_score: result.score }) });
+          body: JSON.stringify({ client_score: result.score, metrics: metrics || null }) });
       })
       .then(function(done){
-        if (done && done.badge_name){
+        if (!done) return;
+        if (done.badge_name){
           var emoji = (state.badge && state.badge.emoji) ? state.badge.emoji : "🎯";
           state.badge = { emoji: emoji, label: done.badge_name };
           var line = document.getElementById("badgeLine");
           if (line) line.textContent = state.badge.emoji + " Badge earned: " + state.badge.label;
+        }
+        // Model-phrased (safety-filtered) movement recap → headline above the measured bullets.
+        if (done.summary && syncSummaryEl){
+          syncSummaryEl.textContent = done.summary;
+          syncSummaryEl.style.display = "block";
         }
       })
       .catch(function(){});  // invalid/expired session or backend down → keep the local result

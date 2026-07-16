@@ -98,7 +98,14 @@ cp backend/.env.example backend/.env
 #   CC_GROQ_MODEL=llama-3.3-70b-versatile
 ```
 
-Restart the backend. If `CC_LLM_PROVIDER=groq` but no key is set, the backend logs a clear
+Restart the backend. **Check which mode is live** at `GET /health` — it returns
+`"llm_provider": "groq"` when real AI is on, or `"scripted"` when it's still the canned
+fallback (no key). If the practice chat keeps repeating the same reply, that's the tell: it's
+on `scripted`, so add a Groq key. (Note: the practice AI is a **social-connection coach by
+design — never a therapist, psychologist, or diagnostic tool**; that boundary is enforced in
+the prompt and safety pipeline and won't change with the model.)
+
+If `CC_LLM_PROVIDER=groq` but no key is set, the backend logs a clear
 configuration error and keeps running on the scripted fallback (it never fabricates a
 provider). Personally identifiable information is redacted **before** any external call, the
 JSON structured output is validated (with one repair retry, then scripted fallback), and every
@@ -113,12 +120,18 @@ a fine-tuned / Hugging Face / vLLM model, or any OpenAI-compatible endpoint
 - **Support line** — set to `1771` in `index.html` (search for `HELPLINE_TEXT`). **Verify or
   replace this with a real, vetted local number before showing it to anyone.** It appears on
   high-tier results and the People tab.
-- **Camera** — the Sync Check now requires an **explicit webcam-consent checkbox** before the
+- **Camera** — the Sync Check requires an **explicit webcam-consent checkbox** before the
   camera can be enabled. A **“camera on” indicator** shows the whole time and a **Stop camera**
-  button ends it instantly. Landmarks are read on-device; only a movement-sync number is sent.
-  Results are **neutral movement observations** (timing, rhythm, detection quality) — never
-  personality, mood, or health inferences — and the badge is earned by *completing* the
-  exercise, not by any score. Low light / missing landmarks / no camera are handled gracefully.
+  button ends it instantly. Face + hand detection runs on-device via **MediaPipe** (FaceDetector
+  + HandLandmarker); only a movement-sync number and a few aggregate metrics are sent — never
+  video or landmarks. It tracks **head and hand (gesture) movement**; results are **neutral
+  movement observations** (timing, rhythm, gesture activity, detection quality) — never
+  personality, mood, or health inferences — and the badge is earned by *completing* the exercise,
+  not by any score. When Groq is enabled, it also writes a short **movement recap**, which is
+  run through a safety post-filter that strips any psychological/diagnostic wording (falling back
+  to a deterministic neutral template). Low light / missing landmarks / no camera are handled
+  gracefully, and the hand model is optional — if it can't load, gestures turn off but faces
+  keep working.
 - **Crisis resources** — the backend serves country-specific resources from a verified table
   ([`backend/app/safety/resources.py`](backend/app/safety/resources.py)); check them for your
   launch regions.

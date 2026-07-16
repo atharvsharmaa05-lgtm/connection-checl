@@ -32,11 +32,31 @@ class LandmarkFrame(BaseModel):
     )
 
 
+class SyncMetricsIn(BaseModel):
+    """Aggregated, non-identifying movement metrics computed on-device. No landmarks, no video.
+
+    Feeds the neutral movement summary only; every field is optional so an older client still
+    works. Values are normalised 0..1 where noted.
+    """
+
+    people: int | None = Field(default=None, ge=0, le=8)
+    duration_seconds: int | None = Field(default=None, ge=0, le=600)
+    head_movement: float | None = Field(default=None, ge=0, le=1)
+    gesture_activity: float | None = Field(default=None, ge=0, le=1)
+    detection_quality: float | None = Field(default=None, ge=0, le=1)
+    timing_alignment: float | None = Field(default=None, ge=-1, le=1)
+    rhythm_change: str | None = Field(
+        default=None, description="'more_consistent' | 'less_consistent' | 'steady'"
+    )
+
+
 class SyncCheckSubmission(BaseModel):
-    """Either a landmark series (server scores it) or a client-computed score."""
+    """Either a landmark series (server scores it) or a client-computed score, plus optional
+    aggregate movement metrics for the neutral summary."""
 
     frames: list[LandmarkFrame] | None = None
     client_score: float | None = Field(default=None, ge=0, le=100)
+    metrics: SyncMetricsIn | None = None
 
 
 class SyncCheckResult(BaseModel):
@@ -46,3 +66,5 @@ class SyncCheckResult(BaseModel):
     quality_note: str | None = None
     badge_awarded: bool
     badge_name: str | None = None
+    # Short, neutral movement recap (model-phrased when a provider is configured, else templated).
+    summary: str | None = None

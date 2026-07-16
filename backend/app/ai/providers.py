@@ -46,6 +46,11 @@ class LLMProvider(Protocol):
 
     async def generate(self, ctx: GenerationContext) -> ModelTurn: ...
 
+    async def summarize(self, system: str, user: str) -> str:
+        """Plain-text completion (no JSON). Returns "" when the provider has no live model,
+        which callers treat as 'use the deterministic fallback'."""
+        ...
+
 
 # --------------------------------------------------------------------------- Scripted ------
 
@@ -127,6 +132,10 @@ class ScriptedProvider:
             citations=[],
         )
 
+    async def summarize(self, system: str, user: str) -> str:
+        # No live model → signal the caller to use its deterministic template.
+        return ""
+
 
 def _build_messages(ctx: GenerationContext) -> list[dict[str, str]]:
     """The shared prompt assembly used by every network provider."""
@@ -186,6 +195,18 @@ class GroqProvider:
         parsed = json.loads(content)  # may raise; gateway catches and repairs/falls back
         return ModelTurn.model_validate(parsed)
 
+    async def summarize(self, system: str, user: str) -> str:
+        resp = await self._client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            temperature=0.5,
+            max_tokens=180,
+        )
+        return resp.choices[0].message.content or ""
+
 
 # ---------------------------------------------------------------- OpenAI-compatible --------
 
@@ -219,3 +240,22 @@ class OpenAICompatibleProvider:
         content = data["choices"][0]["message"]["content"]
         parsed = json.loads(content)  # may raise; gateway catches and repairs/falls back
         return ModelTurn.model_validate(parsed)
+
+    async def summarize(self, system: str, user: str) -> str:
+        payload = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0.5,
+            "max_tokens": 180,
+        }
+        headers = {"Authorization": f"Bearer {self._api_key}"}
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/chat/completions", json=payload, headers=headers
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        return data["choices"][0]["message"]["content"] or ""

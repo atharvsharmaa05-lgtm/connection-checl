@@ -82,6 +82,53 @@ def build_system_prompt(mode: ConversationMode) -> str:
     return SYSTEM_PROMPT + "\n\n" + _MODE_FRAGMENTS.get(mode, "") + "\n" + assigned
 
 
+# --- Sync Check movement summary (ARCHITECTURE.md §11; product safety §12) ----------------
+# The model narrates ONLY the measured movement signals. Hard guardrails keep it away from any
+# psychological/diagnostic inference; the caller also post-filters the output.
+
+SYNC_SUMMARY_SYSTEM = """You write a short, warm recap of a light webcam MOVEMENT game.
+You are given only numeric movement measurements. Describe what those numbers show about
+observable movement: how much the head moved, how active the hand gestures were, how closely
+two people's movement TIMING lined up, and whether the rhythm stayed steady or changed.
+
+Strict rules (never break):
+- Talk about MOVEMENT ONLY. Never mention or imply mood, emotion, feelings, personality,
+  confidence, shyness, nervousness, anxiety, honesty, attraction, rapport, intelligence,
+  health, or any psychological or medical trait.
+- Never diagnose and never guess WHY someone moved a certain way.
+- No single movement means anything about the person.
+- Keep it light and encouraging: 2-3 short sentences, plain language, no bullet lists.
+Return only the sentences."""
+
+
+def build_sync_summary_user(metrics: dict) -> str:
+    mode = "two people" if (metrics.get("people") or 1) >= 2 else "one person (solo)"
+    lines = [
+        "Movement measurements from the exercise:",
+        f"- participants: {mode}",
+        f"- exercise length: {metrics.get('duration_seconds', 'unknown')} seconds",
+        f"- head-movement amount (0=still, 1=very active): {_fmt(metrics.get('head_movement'))}",
+        f"- hand-gesture activity (0=still, 1=very active): {_fmt(metrics.get('gesture_activity'))}",
+        f"- movement detection quality (0=poor, 1=clear): {_fmt(metrics.get('detection_quality'))}",
+    ]
+    if (metrics.get("people") or 1) >= 2:
+        ta = metrics.get("timing_alignment")
+        lines.append(
+            f"- how closely the two people's movement timing lined up (0=independent, "
+            f"1=very aligned): {_fmt(ta) if ta is not None else 'not enough shared movement'}"
+        )
+    rc = {"more_consistent": "rhythm became more consistent later",
+          "less_consistent": "pace varied more later",
+          "steady": "rhythm stayed steady"}.get(metrics.get("rhythm_change"), "rhythm steady")
+    lines.append(f"- rhythm over time: {rc}")
+    lines.append("Write the 2-3 sentence movement recap now.")
+    return "\n".join(lines)
+
+
+def _fmt(v: object) -> str:
+    return f"{float(v):.2f}" if isinstance(v, (int, float)) else "unknown"
+
+
 def build_user_context_block(
     *, age_band: str, tier: str | None, themes: list[str], catalogue_ids: list[str],
     rag_snippets: list[str],

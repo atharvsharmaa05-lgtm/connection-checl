@@ -84,6 +84,15 @@ class LLMGateway:
 
         raise RuntimeError("LLM generation failed and fallback is disabled")
 
+    async def summarize(self, system: str, user: str) -> str:
+        """Plain-text completion via the active provider. Returns "" if the provider has no
+        live model or errors — callers fall back to a deterministic template."""
+        try:
+            return await self._primary.summarize(system, user)
+        except Exception as exc:  # noqa: BLE001 — network/provider errors fall back
+            log.warning("summarize failed on %s: %s", self._primary.name, exc)
+            return ""
+
     async def _try_provider(self, provider: LLMProvider, ctx: GenerationContext) -> ModelTurn | None:
         try:
             return await provider.generate(ctx)

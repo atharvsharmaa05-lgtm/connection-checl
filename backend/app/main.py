@@ -56,7 +56,13 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["meta"])
     def health() -> dict[str, str]:
-        return {"status": "ok", "environment": settings.environment}
+        # llm_provider tells you at a glance whether real AI is on ("groq") or the safe
+        # canned fallback ("scripted", i.e. no GROQ_API_KEY set yet).
+        return {
+            "status": "ok",
+            "environment": settings.environment,
+            "llm_provider": getattr(app.state, "llm_provider", "unknown"),
+        }
 
     # Serve the existing single-file frontend from the API so the whole app is same-origin.
     # It is a single self-contained file (CDN scripts aside), so we serve just that file.
