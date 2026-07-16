@@ -13,8 +13,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-# Non-root runtime.
-RUN useradd -m appuser
+# Non-root runtime + a WRITABLE data dir for the default SQLite DB. Without this, the non-root
+# user can't create the DB inside the root-owned WORKDIR and startup crashes with
+# "unable to open database file". (Render's disk is ephemeral, so this SQLite resets on
+# restart — set CC_DATABASE_URL to a Postgres DSN for persistence.)
+RUN useradd -m appuser && mkdir -p /data && chown -R appuser:appuser /data
+ENV CC_DATABASE_URL=sqlite:////data/closer.db
 USER appuser
 
 EXPOSE 8000
