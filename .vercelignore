@@ -1,0 +1,15 @@
+# The Vercel project deploys ONLY the static frontend (index.html). Everything else is the
+# backend / docs / tooling and is excluded so it isn't served as static files.
+backend/
+training/
+evaluation/
+deployment/
+knowledge_base/
+scripts/
+.git/
+*.md
+*.png
+*.yaml
+*.yml
+.env
+.env.*

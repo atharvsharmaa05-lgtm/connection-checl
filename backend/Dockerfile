@@ -1,4 +1,4 @@
-# Connection Check API — MVP container (ARCHITECTURE.md §16, stage 1).
+# Closer API — MVP container (ARCHITECTURE.md §16, stage 1).
 # Serving plane only. Training/eval deps are never installed here.
 FROM python:3.12-slim
 
@@ -18,5 +18,6 @@ RUN useradd -m appuser
 USER appuser
 
 EXPOSE 8000
-# Multiple workers in production; keep it 1 here so the in-memory dev state is coherent.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Bind the platform-provided $PORT (Render/Railway/Fly set this), default 8000 locally.
+# One worker keeps the in-memory session registries (sync sessions) coherent.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

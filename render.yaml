@@ -1,0 +1,40 @@
+# Render Blueprint for the Closer backend (FastAPI, Docker).
+# Deploy: Render Dashboard → New → Blueprint → pick this repo. Then set the two secret env
+# vars (CC_GROQ_API_KEY, CC_CORS_ALLOW_ORIGINS) in the service's Environment tab.
+#
+# Frontend is deployed separately on Vercel (see DEPLOY.md).
+
+services:
+  - type: web
+    name: closer-api
+    runtime: docker
+    plan: free
+    dockerContext: backend
+    dockerfilePath: backend/Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: CC_ENVIRONMENT
+        value: production
+      - key: CC_DEBUG
+        value: "false"
+      - key: CC_LLM_PROVIDER
+        value: groq
+      - key: CC_GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      # Secrets — set these in the Render dashboard (sync:false = not stored in this file):
+      - key: CC_GROQ_API_KEY          # your Groq key (rotate the one shared in chat!)
+        sync: false
+      - key: CC_CORS_ALLOW_ORIGINS    # your Vercel URL, e.g. https://closer.vercel.app
+        sync: false
+      # Persistence (optional): uncomment the database below + this var to keep data across
+      # restarts. Without it, the free instance uses SQLite that resets on restart/spin-down.
+      # - key: CC_DATABASE_URL
+      #   fromDatabase:
+      #     name: closer-db
+      #     property: connectionString
+
+# Optional managed Postgres for persistence (uncomment together with CC_DATABASE_URL above):
+# databases:
+#   - name: closer-db
+#     plan: free

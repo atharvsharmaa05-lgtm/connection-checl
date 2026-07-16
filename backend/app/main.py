@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from app.ai.gateway import LLMGateway
 from app.api.v1.router import api_router
@@ -46,9 +46,12 @@ def create_app() -> FastAPI:
         description="Supportive social-connection coach. Not therapy, not a crisis service.",
         lifespan=lifespan,
     )
+    # Dev: allow everything. Prod: allow only the configured frontend origin(s) so the Vercel
+    # site can call this API cross-origin (auth is a Bearer token, so no cookies/credentials).
+    cors_origins = ["*"] if settings.debug else settings.cors_origins_list
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"] if settings.debug else [],
+        allow_origins=cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -64,18 +67,27 @@ def create_app() -> FastAPI:
             "llm_provider": getattr(app.state, "llm_provider", "unknown"),
         }
 
-    # Serve the existing single-file frontend from the API so the whole app is same-origin.
-    # It is a single self-contained file (CDN scripts aside), so we serve just that file.
+    # Serve the single-file frontend when it's present (local dev / all-in-one image). In the
+    # split deploy (frontend on Vercel, API on Render) index.html isn't in the image, so these
+    # degrade to a small JSON pointer instead of 500-ing.
     frontend_file = Path(__file__).resolve().parents[2] / "index.html"
 
     @app.get("/app", include_in_schema=False)
-    def frontend() -> FileResponse:
-        return FileResponse(frontend_file)
+    def frontend():
+        if frontend_file.exists():
+            return FileResponse(frontend_file)
+        return JSONResponse(
+            {"detail": "Frontend is hosted separately.", "api_docs": "/docs", "health": "/health"}
+        )
 
     @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
-        # Land people on the actual app; /docs is still available for the raw API.
-        return RedirectResponse(url="/app")
+    def root():
+        if frontend_file.exists():
+            return RedirectResponse(url="/app")
+        return JSONResponse(
+            {"service": settings.app_name + " API", "status": "ok",
+             "docs": "/docs", "health": "/health"}
+        )
 
     return app
 

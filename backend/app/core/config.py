@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: str = ""
 
+    # --- CORS ---
+    # In dev, all origins are allowed. In production, set this to your frontend origin(s),
+    # comma-separated, e.g. "https://closer.vercel.app,https://www.closer.app".
+    cors_allow_origins: str = Field(
+        default="", validation_alias=AliasChoices("CC_CORS_ALLOW_ORIGINS", "CORS_ALLOW_ORIGINS")
+    )
+
     # --- Safety policy ---
     # When true, a missing/unknown age band is treated as a minor (stricter policy pack).
     treat_unknown_age_as_minor: bool = True
@@ -67,8 +74,23 @@ class Settings(BaseSettings):
     safety_log_retention_days: int = 365
 
     @property
+    def sqlalchemy_url(self) -> str:
+        """Normalise managed-Postgres DSNs (Render/Heroku give 'postgres://' or
+        'postgresql://') to the psycopg-v3 driver SQLAlchemy expects."""
+        url = self.database_url
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg://" + url[len("postgres://"):]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
+
+    @property
     def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
+        return self.sqlalchemy_url.startswith("sqlite")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
 
 
 @lru_cache

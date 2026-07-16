@@ -6,6 +6,13 @@
 <title>Closer</title>
 <!-- Face detection uses MediaPipe Tasks Vision, loaded on demand via dynamic import()
      inside the Sync tab (see loadFaceDetector). No global script tag needed. -->
+<script>
+  // ── Deploy config ────────────────────────────────────────────────────────────────────
+  // PRODUCTION: set this to your backend API base URL (e.g. your Render URL), no trailing
+  // slash — e.g. "https://closer-api.onrender.com". Leave "" for local dev (same-origin or
+  // localhost:8001). You can always override at runtime with ?api=https://...
+  window.CLOSER_API_BASE = "";
+</script>
 <style>
   :root{
     --bg: #0E0F12;
@@ -907,8 +914,12 @@
   // supportive-conversation SAFETY pipeline, community search, and the Sync badge.
   // Every call degrades gracefully — if the API is unreachable the app falls back to the
   // original on-device logic, so the booth never shows a dead end.
-  var BACKEND = ""; // same-origin when served by the API at /app
-  if (location.protocol === "file:" || (location.port && location.port !== "8001")) {
+  // Production (frontend on Vercel, API on Render): window.CLOSER_API_BASE holds the API URL.
+  // Local dev: same-origin when served by the API at /app, else the dev API port.
+  var BACKEND = "";
+  if (typeof window.CLOSER_API_BASE === "string" && window.CLOSER_API_BASE) {
+    BACKEND = window.CLOSER_API_BASE.replace(/\/+$/, ""); // configured backend, no trailing slash
+  } else if (location.protocol === "file:" || (location.port && location.port !== "8001")) {
     BACKEND = "http://localhost:8001"; // opened standalone → talk to the dev API port
   }
   var _apiOverride = new URLSearchParams(location.search).get("api");
