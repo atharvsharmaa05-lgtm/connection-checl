@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/app", "destination": "/index.html" }
+    { "source": "/app", "destination": "/index.html" },
+    { "source": "/api/:path*", "destination": "https://closer-api-z759.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://closer-api-z759.onrender.com/health" }
   ]
 }

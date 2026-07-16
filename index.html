@@ -953,8 +953,21 @@
   }
 
   function backendBootstrap(){
-    // Start an anonymous session and load the questionnaire definition from Python.
-    return apiFetch("/api/v1/sessions", { method: "POST", body: JSON.stringify({ language: "en" }) })
+    // Start an anonymous session, retrying a few times so a cold-starting backend (e.g. a free
+    // Render instance waking from idle, which can take 30-60s) still connects instead of
+    // dropping to offline mode. Each attempt gets a long timeout.
+    function startSession(attemptsLeft){
+      return apiFetch("/api/v1/sessions",
+        { method: "POST", body: JSON.stringify({ language: "en" }), timeout: 60000 })
+        .catch(function(err){
+          if (attemptsLeft > 0){
+            return new Promise(function(res){ setTimeout(res, 4000); })
+              .then(function(){ return startSession(attemptsLeft - 1); });
+          }
+          throw err;
+        });
+    }
+    return startSession(2) // up to 3 attempts
       .then(function(s){
         backend.token = s.token;
         backend.up = true;
