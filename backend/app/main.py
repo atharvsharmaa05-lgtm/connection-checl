@@ -53,6 +53,11 @@ def create_app() -> FastAPI:
     else:
         cors_origins = settings.cors_origins_list
         cors_regex = settings.cors_allow_origin_regex or None
+        # No explicit origins configured → permissive. Safe here: auth is a Bearer token in the
+        # response body (no cookies/ambient credentials), so cross-origin JS can't do anything a
+        # plain curl couldn't. Set CC_CORS_ALLOW_ORIGINS to lock it to your frontend.
+        if not cors_origins and not cors_regex:
+            cors_origins = ["*"]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
