@@ -37,7 +37,9 @@ class Questionnaire(BaseModel):
 
 class AssessmentAnswer(BaseModel):
     item_id: str
-    value: int = Field(ge=1, le=4, description="Raw Likert value (1=Never … 4=Often)")
+    # Outer guard only. The engine re-validates each answer against the specific
+    # questionnaire version's anchor set (4-point frequency or 5-point agreement).
+    value: int = Field(ge=1, le=5, description="Raw Likert value (per the questionnaire's anchors)")
 
 
 class AssessmentSubmission(BaseModel):

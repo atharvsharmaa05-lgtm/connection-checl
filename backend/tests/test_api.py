@@ -10,11 +10,13 @@ from __future__ import annotations
 import math
 
 ALL_ITEMS = [f"q{i}" for i in range(1, 11)]
-REVERSE = {"q4", "q5", "q8"}
+# lifeconn10-v1 reverse (positively worded) items; a 5-point agreement scale (max raw = 5).
+REVERSE = {"q2", "q3", "q4", "q5", "q6", "q7", "q9"}
 
 
 def _max_loneliness_answers():
-    return [{"item_id": i, "value": (1 if i in REVERSE else 4)} for i in ALL_ITEMS]
+    # Max loneliness: agree hardest (5) with negative items, disagree hardest (1) with reverse ones.
+    return [{"item_id": i, "value": (1 if i in REVERSE else 5)} for i in ALL_ITEMS]
 
 
 def test_health(client):
@@ -29,17 +31,17 @@ def test_requires_auth(client):
 def test_full_assessment_flow(client, auth_session):
     headers, _ = auth_session
     q = client.get("/api/v1/assessments/questionnaire").json()
-    assert q["questionnaire_version"] == "ucla10-v1"
+    assert q["questionnaire_version"] == "lifeconn10-v1"
     assert len(q["items"]) == 10
 
     resp = client.post(
         "/api/v1/assessments",
         headers=headers,
-        json={"questionnaire_version": "ucla10-v1", "answers": _max_loneliness_answers()},
+        json={"questionnaire_version": "lifeconn10-v1", "answers": _max_loneliness_answers()},
     )
     assert resp.status_code == 201
     body = resp.json()
-    assert body["total_score"] == 40
+    assert body["total_score"] == 50
     assert body["tier"] == "high"
     assert body["show_support_resources"] is True
     assert body["recommended_action"]["action_id"] == "act_one_small_contact"
@@ -50,7 +52,7 @@ def test_incomplete_assessment_rejected(client, auth_session):
     resp = client.post(
         "/api/v1/assessments",
         headers=headers,
-        json={"questionnaire_version": "ucla10-v1", "answers": [{"item_id": "q1", "value": 2}]},
+        json={"questionnaire_version": "lifeconn10-v1", "answers": [{"item_id": "q1", "value": 2}]},
     )
     assert resp.status_code == 422
 
@@ -94,7 +96,7 @@ def test_actions_recommendations(client, auth_session):
     client.post(
         "/api/v1/assessments",
         headers=headers,
-        json={"questionnaire_version": "ucla10-v1", "answers": _max_loneliness_answers()},
+        json={"questionnaire_version": "lifeconn10-v1", "answers": _max_loneliness_answers()},
     )
     resp = client.get("/api/v1/actions/recommendations", headers=headers)
     assert resp.status_code == 200
@@ -152,7 +154,7 @@ def test_data_deletion(client, auth_session):
     client.post(
         "/api/v1/assessments",
         headers=headers,
-        json={"questionnaire_version": "ucla10-v1", "answers": _max_loneliness_answers()},
+        json={"questionnaire_version": "lifeconn10-v1", "answers": _max_loneliness_answers()},
     )
     resp = client.delete("/api/v1/users/me", headers=headers)
     assert resp.status_code == 200

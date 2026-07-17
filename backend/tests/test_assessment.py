@@ -96,3 +96,55 @@ def test_recommended_action_always_in_catalogue():
         answers = _answers(lambda i, b=base: b)
         result = engine.score(VERSION, answers)
         assert catalogue.exists(result.recommended_action_id)
+
+
+# --- lifeconn10-v1: the active 5-point agreement instrument (scored 10–50) ---
+LIFECONN = "lifeconn10-v1"
+# Positively worded items are reverse-scored; the rest score straight.
+LIFECONN_REVERSE = {"q2", "q3", "q4", "q5", "q6", "q7", "q9"}
+
+
+def _lifeconn_answers(value_for):
+    return {item: value_for(item) for item in ALL_ITEMS}
+
+
+def test_lifeconn_config_valid_range_and_stable_hash():
+    config = get_config(LIFECONN)
+    assert config.min_score == 10
+    assert config.max_score == 50
+    assert len(config.items) == 10
+    assert len(config.config_hash) == 16
+
+
+def test_lifeconn_max_loneliness_scores_50_and_high_tier():
+    # Agree hardest (5) with negative items, disagree hardest (1) with reverse items.
+    answers = _lifeconn_answers(lambda i: 1 if i in LIFECONN_REVERSE else 5)
+    result = engine.score(LIFECONN, answers)
+    assert result.total_score == 50
+    assert result.tier == "high"
+    assert result.show_support_resources is True
+    assert all(t.triggered for t in result.themes)
+    assert result.recommended_action_id == "act_one_small_contact"
+
+
+def test_lifeconn_max_connection_scores_10_and_low_tier():
+    answers = _lifeconn_answers(lambda i: 5 if i in LIFECONN_REVERSE else 1)
+    result = engine.score(LIFECONN, answers)
+    assert result.total_score == 10
+    assert result.tier == "low"
+    assert result.show_support_resources is False
+    assert not any(t.triggered for t in result.themes)
+
+
+def test_lifeconn_all_neutral_is_midrange_moderate():
+    answers = _lifeconn_answers(lambda i: 3)
+    result = engine.score(LIFECONN, answers)
+    assert result.total_score == 30  # 10 items × neutral(3), reverse-invariant at the midpoint
+    assert result.tier == "moderate"
+
+
+def test_lifeconn_out_of_range_answer_rejected():
+    answers = _lifeconn_answers(lambda i: 3)
+    answers["q1"] = 6  # outside 1..5
+    with pytest.raises(ValueError):
+        engine.score(LIFECONN, answers)

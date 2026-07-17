@@ -153,7 +153,94 @@ _UCLA10_V1 = QuestionnaireConfig(
 )
 
 
-_REGISTRY = {_UCLA10_V1.questionnaire_version: _UCLA10_V1}
+# ``lifeconn10-v1`` — a 10-item life-and-connection check-in on a 5-point agreement Likert
+# (Strongly disagree…Strongly agree, scored 10–50). Statements are worded as agreement items;
+# positively worded ones are reverse-scored so that, as with ucla10-v1, a HIGHER total means
+# less connection / more loneliness. This is a reflective check-in, not a diagnosis.
+_LIFECONN10_V1 = QuestionnaireConfig(
+    questionnaire_version="lifeconn10-v1",
+    title="How connected does your life feel right now?",
+    instrument_note=(
+        "10 statements about life and connection. Rate how much each fits you right now. "
+        "This is a reflective check-in, not a diagnosis."
+    ),
+    anchors=[
+        Anchor(label="Strongly disagree", value=1),
+        Anchor(label="Disagree", value=2),
+        Anchor(label="Neutral", value=3),
+        Anchor(label="Agree", value=4),
+        Anchor(label="Strongly agree", value=5),
+    ],
+    items=[
+        # Negatively worded → agreement means less connection → scored straight.
+        Item(item_id="q1", text="In general, I feel that I lack companionship in my life.",
+             themes=["lacking_confidants"]),
+        # Positively worded → reverse-scored.
+        Item(item_id="q2", text="In most ways, my life is close to my ideal.",
+             reverse_scored=True, themes=["low_wellbeing"]),
+        Item(item_id="q3",
+             text="I feel like I belong to a group of friends who share my interests and beliefs.",
+             reverse_scored=True, themes=["lack_of_belonging"]),
+        Item(item_id="q4", text="The people in my life really try to help me when I need it.",
+             reverse_scored=True, themes=["lacking_confidants"]),
+        Item(item_id="q5",
+             text="In general, I experience more positive emotions than negative emotions in "
+                  "day to day life.",
+             reverse_scored=True, themes=["low_wellbeing"]),
+        Item(item_id="q6",
+             text="I feel a strong sense of belonging within my community or social circle.",
+             reverse_scored=True, themes=["lack_of_belonging"]),
+        Item(item_id="q7",
+             text="I feel that the relationships in my life are meaningful, not just convenient.",
+             reverse_scored=True, themes=["shallow_relationships"]),
+        # Negatively worded (more screen time than in-person) → scored straight.
+        Item(item_id="q8",
+             text="I spend more time interacting with people through screens than in person.",
+             themes=["situational_isolation"]),
+        Item(item_id="q9",
+             text="Overall, I am satisfied with the number and quality of my close relationships.",
+             reverse_scored=True, themes=["shallow_relationships"]),
+        Item(item_id="q10", text="In general, I feel isolated from others, even when I'm around people.",
+             themes=["situational_isolation"]),
+    ],
+    themes=[
+        Theme(theme="lacking_confidants", label="Wanting people you can lean on",
+              trigger_threshold=3.5),
+        Theme(theme="lack_of_belonging", label="Wanting a group that feels like yours",
+              trigger_threshold=3.5),
+        Theme(theme="shallow_relationships", label="Wanting deeper connection",
+              trigger_threshold=3.5),
+        Theme(theme="low_wellbeing", label="Day to day feels heavy",
+              trigger_threshold=3.5),
+        Theme(theme="situational_isolation", label="Feeling apart, even around others",
+              trigger_threshold=3.5),
+    ],
+    # 4 bands covering the 10–50 range with no gaps/overlaps.
+    tiers=[
+        TierBand(tier="low", min_score=10, max_score=22, default_exposure_level=3),
+        TierBand(tier="moderate", min_score=23, max_score=33, default_exposure_level=3),
+        TierBand(tier="elevated", min_score=34, max_score=42, default_exposure_level=2),
+        TierBand(tier="high", min_score=43, max_score=50,
+                 show_support_resources=True, default_exposure_level=1),
+    ],
+    action_map={
+        "low:*": "act_deepen_existing",
+        "moderate:shallow_relationships": "act_deepen_existing",
+        "moderate:lack_of_belonging": "act_recurring_activity",
+        "moderate:*": "act_low_stakes_message",
+        "elevated:lacking_confidants": "act_reconnect_one_person",
+        "elevated:lack_of_belonging": "act_recurring_activity",
+        "elevated:*": "act_tiny_exposure",
+        "high:*": "act_one_small_contact",
+    },
+    default_action_id="act_recurring_activity",
+)
+
+
+_REGISTRY = {
+    _UCLA10_V1.questionnaire_version: _UCLA10_V1,
+    _LIFECONN10_V1.questionnaire_version: _LIFECONN10_V1,
+}
 
 
 def get_config(version: str) -> QuestionnaireConfig:
@@ -163,4 +250,4 @@ def get_config(version: str) -> QuestionnaireConfig:
 
 
 def active_version() -> str:
-    return "ucla10-v1"
+    return "lifeconn10-v1"

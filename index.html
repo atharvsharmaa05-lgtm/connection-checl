@@ -570,6 +570,38 @@
   }
   .observation-list li::before{ content: "•"; color: var(--primary); font-weight: 800; margin-right: 8px; }
 
+  /* Sync: "the science" disclosure + score-band reference */
+  .sync-science{
+    margin: 16px 0 4px; padding: 0 16px; border-radius: 14px;
+    background: var(--surface-2); border: 1px solid var(--line); text-align: left;
+  }
+  .sync-science > summary{
+    cursor: pointer; list-style: none; padding: 14px 0; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sync-science > summary::-webkit-details-marker{ display: none; }
+  .sync-science > summary::before{ content: "🔬"; }
+  .sync-science > summary::after{
+    content: "▸"; margin-left: auto; color: var(--muted); transition: transform 0.2s;
+  }
+  .sync-science[open] > summary::after{ transform: rotate(90deg); }
+  .sync-science .science-body{ padding: 0 0 16px; }
+  .sync-science p{ color: var(--muted); font-size: 0.92rem; line-height: 1.6; margin: 0 0 12px; }
+  .sync-science cite{ color: var(--text); font-style: normal; font-weight: 600; }
+  .band-list{ list-style: none; padding: 0; margin: 8px 0 0; }
+  .band-list li{
+    display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 8px 0;
+    border-top: 1px solid var(--line); font-size: 0.88rem; line-height: 1.45;
+  }
+  .band-list li:first-child{ border-top: none; }
+  .band-list .band-range{ color: var(--primary); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .band-list .band-name{ color: var(--text); font-weight: 700; }
+  .band-list .band-desc{ color: var(--muted); }
+  /* The band a result landed in, shown under the final number */
+  .sync-band{ max-width: 460px; margin: 6px auto 0; text-align: center; }
+  .sync-band .band-name{ color: var(--primary); font-weight: 800; }
+  .sync-band .band-desc{ color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin-top: 4px; }
+
   /* ===== Redesign: app shell with a header + top tabs ===== */
   .app-header{
     position: fixed; top: 0; left: 0; right: 0; z-index: 20;
@@ -830,6 +862,25 @@
       <h2>Sync Check</h2>
       <p class="lead" id="syncIntroText">A quick, playful movement exercise. With a webcam it detects your face and hands and looks at how your <strong>head and hand movements line up over time</strong> &mdash; the timing and rhythm, not facial expression, mood, or personality. Do it solo, or with someone next to you.</p>
 
+      <details class="sync-science">
+        <summary>The science behind this &amp; what your score means</summary>
+        <div class="science-body">
+          <p>The study behind this feature: <cite>Tschacher, Rees, and Ramseyer (2014)</cite>, published in <em>Frontiers in Psychology</em>, tracked 168 people in pairs having short face-to-face conversations. Using video analysis, researchers measured how closely each pair's body movements matched each other &mdash; called <strong>nonverbal synchrony</strong> &mdash; and compared that to how much positive or negative emotion each person reported feeling afterward. They found that higher synchrony reliably predicted more positive emotion and less tension between the two people, holding true even after ruling out random, coincidental overlap in movement. The strongest link showed up during lighthearted, unscripted conversation.</p>
+          <ul class="band-list">
+            <li><span class="band-range">1&ndash;10%</span><span><span class="band-name">Minimal Sync.</span> <span class="band-desc">Movement barely aligned &mdash; this conversation may have felt distant, distracted, or like you were both somewhere else.</span></span></li>
+            <li><span class="band-range">11&ndash;20%</span><span><span class="band-name">Low Sync.</span> <span class="band-desc">A little overlap in rhythm, but the connection hadn't found its footing yet.</span></span></li>
+            <li><span class="band-range">21&ndash;30%</span><span><span class="band-name">Warming Up.</span> <span class="band-desc">Early signs of mutual attentiveness &mdash; you were starting to notice each other.</span></span></li>
+            <li><span class="band-range">31&ndash;40%</span><span><span class="band-name">Building Rapport.</span> <span class="band-desc">You're beginning to move with each other rather than alongside each other.</span></span></li>
+            <li><span class="band-range">41&ndash;50%</span><span><span class="band-name">Steady Connection.</span> <span class="band-desc">Noticeable coordination, roughly the range the research associates with ordinary cooperative conversation.</span></span></li>
+            <li><span class="band-range">51&ndash;60%</span><span><span class="band-name">Genuine Engagement.</span> <span class="band-desc">You're visibly responding to each other in real time, not just taking turns talking.</span></span></li>
+            <li><span class="band-range">61&ndash;70%</span><span><span class="band-name">Strong Rapport.</span> <span class="band-desc">Comparable to synchrony levels seen in real therapy sessions with a strong working alliance between therapist and client.</span></span></li>
+            <li><span class="band-range">71&ndash;80%</span><span><span class="band-name">Deep Resonance.</span> <span class="band-desc">High mutual attentiveness &mdash; the level of synchrony research links to strong positive affect.</span></span></li>
+            <li><span class="band-range">81&ndash;90%</span><span><span class="band-name">Exceptional Connection.</span> <span class="band-desc">Tightly matched movement, associated in studies with some of the strongest rapport and lowest interpersonal tension recorded.</span></span></li>
+            <li><span class="band-range">91&ndash;100%</span><span><span class="band-name">Peak Sync.</span> <span class="band-desc">The rare high end &mdash; in the research, this range paralleled the highest positive emotion and lowest tension of any condition tested, two people moving almost as one.</span></span></li>
+          </ul>
+        </div>
+      </details>
+
       <div id="syncPreStart">
         <div class="consent-gate">
           <div class="consent-title">Before we turn on the camera</div>
@@ -876,6 +927,7 @@
       <div id="syncResult" style="display:none;">
         <div class="sync-mode-label" id="resultModeLabel">Movement sync</div>
         <div class="sync-number" id="finalNumber">0%</div>
+        <div class="sync-band" id="syncBand" style="display:none;"><div class="band-name" id="syncBandName"></div><div class="band-desc" id="syncBandDesc"></div></div>
         <p class="sync-summary" id="syncSummary" style="display:none;"></p>
         <ul class="observation-list" id="observationList"></ul>
         <div class="badge-line" id="badgeLine" style="display:none;"></div>
@@ -980,28 +1032,33 @@
       .catch(function(){ backend.up = false; }); // stay fully offline-capable
   }
 
+  // Offline fallback only — when the backend is up (the deployed default) the questionnaire,
+  // scoring and reverse-scoring all come from Python. Keep these in sync with
+  // backend/app/assessment/configs.py :: lifeconn10-v1.
   var QUESTIONS = [
-    "How often do you feel that you lack companionship?",
-    "How often do you feel left out?",
-    "How often do you feel isolated from others?",
-    "How often do you feel that there is no one you can turn to?",
-    "How often do you feel alone?",
-    "How often do you feel unable to reach out to the people around you?",
-    "How often do you feel that your relationships aren't meaningful?",
-    "How often do you feel that no one really knows you well?",
-    "How often do you feel distant from the people around you?",
-    "How often do you feel it's hard to make new friends?"
+    "In general, I feel that I lack companionship in my life.",
+    "In most ways, my life is close to my ideal.",
+    "I feel like I belong to a group of friends who share my interests and beliefs.",
+    "The people in my life really try to help me when I need it.",
+    "In general, I experience more positive emotions than negative emotions in day to day life.",
+    "I feel a strong sense of belonging within my community or social circle.",
+    "I feel that the relationships in my life are meaningful, not just convenient.",
+    "I spend more time interacting with people through screens than in person.",
+    "Overall, I am satisfied with the number and quality of my close relationships.",
+    "In general, I feel isolated from others, even when I'm around people."
   ];
-  // 4-point frequency Likert scale, matching the validated UCLA Loneliness Scale
-  // Version 3. No neutral midpoint on purpose — loneliness is a frequency judgment,
-  // not an agree/disagree one, so a "neutral" option would just invite dodging.
+  // Positively worded items (0-based indexes) are reverse-scored so a HIGHER total always
+  // means less connection — matching the backend. Here: q2,q3,q4,q5,q6,q7,q9.
+  var REVERSE_IDX = { 1:true, 2:true, 3:true, 4:true, 5:true, 6:true, 8:true };
+  // 5-point agreement Likert (these are agree/disagree statements, not frequency ones).
   var SCALE = [
-    { label: "Never", value: 1 },
-    { label: "Rarely", value: 2 },
-    { label: "Sometimes", value: 3 },
-    { label: "Often", value: 4 }
+    { label: "Strongly disagree", value: 1 },
+    { label: "Disagree", value: 2 },
+    { label: "Neutral", value: 3 },
+    { label: "Agree", value: 4 },
+    { label: "Strongly agree", value: 5 }
   ];
-  var SCALE_MAX = 4;
+  var SCALE_MAX = 5;
 
   // Each prescription pairs a COGNITIVE REFRAME (naming and gently challenging a
   // maladaptive social thought) with a concrete ACTION and a "why this works" line.
@@ -1031,9 +1088,10 @@
   };
 
   function computeTier(score){
-    // Score range with 10 items on a 4-point scale is 10–40.
-    if (score <= 19) return "low";
-    if (score <= 29) return "medium";
+    // 10 items on a 5-point scale → 10–50. Higher = less connection. Mirrors the backend
+    // bands (low / moderate+elevated / high) collapsed onto the frontend's 3 prescriptions.
+    if (score <= 22) return "low";
+    if (score <= 42) return "medium";
     return "high";
   }
 
@@ -1184,7 +1242,11 @@
 
   function finishQuizLocally(){
     backend.result = null;
-    state.score = state.answers.reduce(function(a,b){ return a + (b || 0); }, 0);
+    // Apply reverse scoring for positively worded items: adjusted = (min+max) - raw.
+    state.score = state.answers.reduce(function(sum, raw, idx){
+      var v = raw || 1;
+      return sum + (REVERSE_IDX[idx] ? (1 + SCALE_MAX) - v : v);
+    }, 0);
     state.maxScore = QUESTIONS.length * SCALE_MAX;
     state.tier = computeTier(state.score);
     showTab("home");
@@ -2083,7 +2145,37 @@
   var resultModeLabelEl = document.getElementById("resultModeLabel");
   var observationListEl = document.getElementById("observationList");
   var syncSummaryEl = document.getElementById("syncSummary");
+  var syncBandEl = document.getElementById("syncBand");
+  var syncBandNameEl = document.getElementById("syncBandName");
+  var syncBandDescEl = document.getElementById("syncBandDesc");
   var tryAgainBtn = document.getElementById("tryAgainBtn");
+
+  // Score-band reference (Tschacher, Rees & Ramseyer, 2014). Each band is a 10% window; the
+  // matching one is shown under the final number so the percentage has meaning.
+  var SYNC_BANDS = [
+    { max: 10,  name: "Minimal Sync",          desc: "Movement barely aligned — this one may have felt distant or distracted." },
+    { max: 20,  name: "Low Sync",              desc: "A little overlap in rhythm, but the connection hadn't found its footing yet." },
+    { max: 30,  name: "Warming Up",            desc: "Early signs of mutual attentiveness — you were starting to notice each other." },
+    { max: 40,  name: "Building Rapport",      desc: "You're beginning to move with each other rather than alongside each other." },
+    { max: 50,  name: "Steady Connection",     desc: "Noticeable coordination — the range research links to ordinary cooperative conversation." },
+    { max: 60,  name: "Genuine Engagement",    desc: "You're visibly responding to each other in real time, not just taking turns." },
+    { max: 70,  name: "Strong Rapport",        desc: "Comparable to synchrony seen in therapy sessions with a strong working alliance." },
+    { max: 80,  name: "Deep Resonance",        desc: "High mutual attentiveness — the level research links to strong positive affect." },
+    { max: 90,  name: "Exceptional Connection",desc: "Tightly matched movement, associated with some of the strongest rapport recorded." },
+    { max: 100, name: "Peak Sync",             desc: "The rare high end — the highest positive emotion and lowest tension of any condition tested." }
+  ];
+  function bandForScore(score){
+    var s = Math.max(1, Math.min(100, Math.round(score)));
+    for (var i = 0; i < SYNC_BANDS.length; i++){ if (s <= SYNC_BANDS[i].max) return SYNC_BANDS[i]; }
+    return SYNC_BANDS[SYNC_BANDS.length - 1];
+  }
+  function showSyncBand(score){
+    if (!syncBandEl) return;
+    var b = bandForScore(score);
+    syncBandNameEl.textContent = b.name;
+    syncBandDescEl.textContent = b.desc;
+    syncBandEl.style.display = "block";
+  }
   var soloOverrideBtn = document.getElementById("soloOverrideBtn");
   var mFaceEl = document.getElementById("mFace");
   var mFaceDot = document.getElementById("mFaceDot");
@@ -2793,6 +2885,7 @@
     finalNumberEl.textContent = "0%";
     animateCountUp(finalNumberEl, result.score, 900);
     resultModeLabelEl.textContent = result.mode === "sync" ? "Movement sync" : "Movement rhythm";
+    showSyncBand(result.score);
     if (syncSummaryEl){ syncSummaryEl.style.display = "none"; syncSummaryEl.textContent = ""; }
     renderObservations(buildObservations(result));
 
@@ -2893,6 +2986,7 @@
         syncResult.style.display = "block";
         resultModeLabelEl.textContent = "Movement rhythm";
         finalNumberEl.textContent = score + "%";
+        showSyncBand(score);
         renderObservations([
           "Your camera wasn't available, so this was a sample run rather than a real reading.",
           "Try again with a webcam in good light to measure your actual movement."
